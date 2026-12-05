@@ -1,0 +1,84 @@
+# prometheus-pve-exporter: reads the Proxmox VE API (cluster, nodes, guests,
+# QDevice, backup coverage) and serves it as Prometheus metrics. Prometheus picks
+# the Proxmox node per scrape with ?target=; see servicemonitor.yaml.
+#
+# Credentials: a read-only API token (role PVEAuditor on /) of the user
+# pve-exporter@pve. The token value comes from the Secret pve-exporter, created by
+# ansible/playbooks/bootstrap-secrets.yml from Ansible Vault.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pve-exporter
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: pve-exporter
+    app.kubernetes.io/part-of: monitoring
+    app.kubernetes.io/managed-by: argocd
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pve-exporter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pve-exporter
+        app.kubernetes.io/part-of: monitoring
+        app.kubernetes.io/managed-by: argocd
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        # The image's USER is the name "prometheus"; the policy needs the number
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: pve-exporter
+          image: prompve/prometheus-pve-exporter:3.12.0
+          ports:
+            - name: http
+              containerPort: 9221
+          env:
+            - name: PVE_USER
+              value: pve-exporter@pve
+            - name: PVE_TOKEN_NAME
+              value: prometheus
+            - name: PVE_TOKEN_VALUE
+              valueFrom:
+                secretKeyRef:
+                  name: pve-exporter
+                  key: token-value
+            # The nodes' certificates come from Proxmox's own cluster CA; the token is
+            # read-only and the traffic stays on the LAN (known gap in CLAUDE.md)
+            - name: PVE_VERIFY_SSL
+              value: "false"
+          readinessProbe:
+            httpGet:
+              path: /metrics
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /metrics
+              port: http
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          # The root filesystem is read-only; the web server needs a writable /tmp
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
