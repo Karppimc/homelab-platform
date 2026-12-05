@@ -1,0 +1,36 @@
+{
+  "receiver": "discord",
+  "status": "firing",
+  "externalURL": "http://kube-prometheus-stack-alertmanager.monitoring:9093",
+  "groupLabels": {
+    "alertname": "ProxmoxGuestNotRunning"
+  },
+  "commonLabels": {
+    "alertname": "ProxmoxGuestNotRunning",
+    "id": "qemu/212",
+    "name": "k3s-worker-2",
+    "node": "pve2",
+    "severity": "warning"
+  },
+  "commonAnnotations": {},
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "ProxmoxGuestNotRunning",
+        "id": "qemu/212",
+        "name": "k3s-worker-2",
+        "node": "pve2",
+        "severity": "warning"
+      },
+      "annotations": {
+        "summary": "Proxmox guest k3s-worker-2 is not running",
+        "description": "Guest k3s-worker-2 (qemu/212) on node pve2 should start on boot but has not been running for 10 minutes."
+      },
+      "startsAt": "2026-12-05T18:30:00Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://kube-prometheus-stack-prometheus.monitoring:9090/graph",
+      "fingerprint": "ProxmoxGuestNotRunning"
+    }
+  ]
+}
