@@ -25,14 +25,18 @@ flowchart LR
                 kyv[Kyverno<br/>admission policies]
             end
         end
-        pve2[pve2 · ThinkCentre M920q<br/>k3s-worker-2]
+        pve2[pve2 · ThinkCentre M920q<br/>k3s-worker-2 · Proxmox Backup Server]
     end
+
+    hdd[(USB HDD 3 TB<br/>backup datastore)]
 
     pi[Raspberry Pi<br/>production site, out of scope<br/>QDevice: third quorum vote]
 
     dev -- terraform apply<br/>API token --> pve
     pi -. quorum vote<br/>TCP 5403 .-> pvec
     pve2 -. joins as a worker .- k3s
+    pve -. nightly VM backups .-> pve2
+    pve2 --- hdd
     dev -- ansible-playbook<br/>bootstrap --> k3s
     dev -- git push --> gh
     tpl -. clone .-> k3s
@@ -54,6 +58,7 @@ The production website runs on a separate Raspberry Pi and is intentionally kept
 | Memory | 16 GB | 16 GB |
 | Storage | 1 TB SATA SSD (ext4 + LVM-thin) | 512 GB SATA SSD (ext4 + LVM-thin) |
 | Hypervisor | Proxmox VE 9 | Proxmox VE 9 |
+| Backup storage | – | 3 TB HDD over USB 3 (Proxmox Backup Server datastore) |
 
 The two nodes form one Proxmox cluster; a Raspberry Pi acts as the QDevice, the third vote that keeps the cluster writable when one node is down.
 
@@ -64,6 +69,7 @@ Running a platform on a decade-old laptop is a deliberate constraint: it forces 
 | Layer | Tool | Status |
 |---|---|---|
 | Virtualization | Proxmox VE | ✅ |
+| Backups | Proxmox Backup Server | ✅ |
 | Infrastructure as code | Terraform + `bpg/proxmox` provider | ✅ |
 | VM provisioning | Ubuntu cloud images + cloud-init | ✅ |
 | Configuration management | Ansible + Ansible Vault | ✅ |
@@ -395,6 +401,9 @@ Security is treated as a platform feature, not an afterthought.
 | Two Proxmox nodes plus a QDevice, not three nodes | Two nodes alone have no majority: losing either one leaves the other read-only, unable to start or change VMs. A QDevice on the existing Raspberry Pi gives the third vote for a few megabytes of RAM, where a third node would cost hardware and power. The Pi only votes: it holds no VMs and no cluster configuration |
 | The QDevice is installed by hand | The Pi is production and stays outside this repository's automation. Its whole footprint is one Debian package; the root SSH access that `pvecm qdevice setup` needs is granted with a key limited to one source IP and removed right after |
 | Tie-breaker favours the node with the VMs | With the `ffsplit` algorithm and the lowest-node-ID tie-breaker, a split between the two nodes leaves `pve`, which runs the k3s VMs, with quorum |
+| Proxmox Backup Server for VM backups | Backups are incremental and deduplicated, so a nightly run of every VM adds only the changed chunks to a slow USB disk, where plain `vzdump` files to an NFS share would copy every disk in full each night. Integrity is checked on a schedule (verify), and old backups are pruned by the server. It runs as its own VM so the hypervisors stay hypervisors, and a restore was tested before the setup counted as done |
+| The backup client cannot delete backups | Proxmox reaches PBS with a token that may only back up and restore (`DatastoreBackup`); pruning runs on the server. A compromised node can add backups but cannot remove the old ones |
+| The backup disk is a virtual disk, not a passthrough | Passing a host disk to a VM needs root, which the Terraform token is not. LVM storage on the HDD with one large virtual disk keeps the whole VM in code and gives PBS the same disk |
 | Segmentation offloads off on the M920q's NIC | The Intel I219-LM's e1000e driver is known to hang under load with TSO/GSO enabled; a hung NIC drops the node out of the cluster, while doing the work in software costs little CPU at 1 Gbit/s |
 | A VM's node is one value; moving it is a migration | Each VM in `k3s_nodes` names its Proxmox node, and the module sets `migrate = true`: a change moves the VM with its disk instead of the provider's default of destroying and re-creating it, which would lose a worker's local volumes. The template stays on one node; VMs for the other are cloned there and migrated, because local storage cannot be cloned across nodes |
 | `.home.arpa` for internal names | Reserved for home networks (RFC 8375), so it never collides with a real domain |
