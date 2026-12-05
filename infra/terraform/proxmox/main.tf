@@ -6,9 +6,10 @@ module "k3s_node" {
   vm_id = each.value.vm_id
   role  = each.value.role
 
-  node_name    = var.node_name
-  datastore_id = var.datastore_id
-  template_id  = var.template_id
+  node_name          = each.value.node_name
+  datastore_id       = var.datastore_id
+  template_id        = var.template_id
+  template_node_name = var.template_node_name
 
   ip                    = each.value.ip
   network_prefix_length = var.network_prefix_length

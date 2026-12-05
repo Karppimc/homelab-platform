@@ -9,8 +9,22 @@ resource "proxmox_virtual_environment_vm" "this" {
   tags      = ["terraform", "k3s", var.role]
   on_boot   = true
 
+  # A change of node_name migrates the VM. The provider's default is to
+  # destroy and re-create it, which would lose everything on its disk.
+  migrate = true
+
   clone {
     vm_id = var.template_id
+    # Proxmox cannot clone across nodes from non-shared storage; with the
+    # template's node set, the provider clones there and migrates the copy.
+    node_name = var.template_node_name == var.node_name ? null : var.template_node_name
+  }
+
+  lifecycle {
+    # The clone attributes force a replacement when they change, but they only
+    # matter when the VM is created. Without this, moving a VM to another node
+    # (which changes clone.node_name) would replace it instead of migrating it.
+    ignore_changes = [clone]
   }
 
   agent {
