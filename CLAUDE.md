@@ -30,6 +30,7 @@ A portfolio **Internal Developer Platform** built on repurposed hardware, demons
 - Upgrade both nodes together (one at a time) so they run the same Proxmox version
 - `pve2`'s Intel I219-LM (e1000e) has TSO/GSO/GRO off (`post-up /sbin/ethtool -K nic0 tso off gso off gro off` on `nic0` in `/etc/network/interfaces`) against the driver's "Detected Hardware Unit Hang", which would drop the node out of the cluster
 - Changing a member's IP after it has joined means editing `corosync.conf` and certificates by hand: pick the address before joining. If a join fails with `hostname verification failed`, the target's web certificate lacks its IP: `pvecm updatecerts --force` there
+- Proxmox alerts (`platform/alerts/proxmox.yaml`): `ProxmoxClusterNotQuorate` and `ProxmoxNodeDown` (critical), `ProxmoxQDeviceDown`, `ProxmoxGuestNotRunning` (onboot=1 but stopped for 10 minutes, so an offline migration longer than that fires it), `ProxmoxK3sVMNotBackedUp` (VMs tagged `k3s` outside every backup job) and `ProxmoxExporterDown`
 
 ### Backups (Proxmox Backup Server)
 
@@ -100,7 +101,7 @@ platform/                  GitOps: everything here is deployed by Argo CD from G
   cert-manager-issuers/    ClusterIssuer `homelab-ca` (local CA); Application `cert-manager-issuers`. An Ingress gets a
                            certificate with the annotation cert-manager.io/cluster-issuer: homelab-ca and a tls secretName
   alerts/                  PrometheusRules beyond the kube-prometheus-stack defaults (Argo CD applications, Kyverno
-                           denials), namespace monitoring; Application `alerts`
+                           denials, the Proxmox cluster), namespace monitoring; Application `alerts`
   policies/                Kyverno ValidatingPolicy (policies.kyverno.io/v1, CEL); ClusterPolicy is deprecated in 1.19, do not use it
                            PolicyExceptions live here too but must use namespace kyverno (only namespace honoured)
   monitoring/              kube-prometheus-stack, Loki and Alloy values (namespace monitoring)
@@ -257,7 +258,7 @@ Full rebuild: `terraform destroy` → `terraform apply` → `ansible-playbook pl
 - Backups stay on site: one USB HDD in `pve2`, no off-site copy, and the PBS VM itself is not backed up. Mail to root (the default notification target) has not been checked to reach anyone; Discord gets the warnings and errors. Template 9000 is not in the backup job
 - Prometheus and Loki keep 7 days, counted back from their newest data: if the cluster is off longer than that, their history is deleted when it starts again (happened 2026-12-05 after 9.5 days off). The PBS backups hold the VM disks, so a backup from before the shutdown can bring it back
 - VMs use `cpu.type = host` and the hosts' CPUs differ (Haswell, Coffee Lake), so a VM can move between nodes only while shut down → a common CPU model (e.g. `x86-64-v3`) would allow live migration and later HA
-- Corosync has a single link over the LAN, and nothing monitors the Proxmox cluster: a lost quorum shows only in the Proxmox UI and `pvecm status`, not in Prometheus or Discord. The QDevice runs on the production Pi, so updating or rebooting it costs the cluster its spare vote for that time
+- Corosync has a single link over the LAN. The QDevice runs on the production Pi, so updating or rebooting it costs the cluster its spare vote for that time (`ProxmoxQDeviceDown` fires after 10 minutes). The Proxmox alerts (`platform/alerts/proxmox.yaml`) depend on prometheus-pve-exporter inside the k3s cluster: if the k3s VMs are down, nothing reports the Proxmox cluster either
 - The local CA has to be imported by hand into every device's trust store (README, "TLS"); until then browsers still warn. Firefox uses its own store. Nothing alerts on a certificate that fails to renew
 - `*.home.arpa` names resolve only via the Windows hosts file → proper LAN DNS (router firmware or in-cluster DNS) later
 - `local-path` volumes are pinned to one node (Prometheus on k3s-worker-2, Loki on k3s-worker-1): if that node is lost, so is its data, and moving the pod means deleting the PVC → replicated storage (e.g. Longhorn) if data ever matters

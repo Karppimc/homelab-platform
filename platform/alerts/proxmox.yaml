@@ -1,0 +1,119 @@
+# Alerts on the Proxmox VE cluster: quorum, nodes, the QDevice, guests that
+# should run, and backup coverage of the k3s VMs. Metrics come from
+# prometheus-pve-exporter (platform/pve-exporter/), which Prometheus scrapes once
+# per Proxmox node; the scrape's instance label is that node's name.
+#
+# Every series about the cluster or a guest therefore arrives twice, once from
+# each node. The rules aggregate over instance so a notification names the
+# Proxmox node or guest, not the scrape. Where a node's own view matters (quorum,
+# QDevice), the reporting node becomes the label node.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: platform-proxmox
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: platform-alerts
+    app.kubernetes.io/part-of: platform
+    app.kubernetes.io/managed-by: argocd
+spec:
+  groups:
+    - name: platform-proxmox
+      rules:
+        # pve_up of the cluster is its quorate flag as one node sees it. Per node,
+        # not the maximum: in a split the node with the QDevice's vote stays
+        # quorate and the other does not, and that one has to show up
+        - alert: ProxmoxClusterNotQuorate
+          expr: |
+            max by (node) (
+              label_replace(pve_up{id=~"cluster/.+"}, "node", "$1", "instance", "(.+)")
+            ) == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: Proxmox node {{ $labels.node }} has no quorum
+            description: >-
+              Node {{ $labels.node }} has seen the cluster without quorum for 2 minutes.
+              Its /etc/pve is read-only: running VMs keep running, but nothing can be
+              started or changed. Check `pvecm status` on the node.
+
+        # Both nodes report every node's online flag; the node is down only when
+        # no report says it is up
+        - alert: ProxmoxNodeDown
+          expr: |
+            max by (node) (
+              label_replace(pve_up{id=~"node/.+"}, "node", "$1", "id", "node/(.+)")
+            ) == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: Proxmox node {{ $labels.node }} is down
+            description: >-
+              The cluster has reported node {{ $labels.node }} offline for 5 minutes.
+              Its VMs are down with it, and the cluster runs on its last spare vote.
+
+        - alert: ProxmoxQDeviceDown
+          expr: |
+            max by (node) (
+              label_replace(pve_qdevice_up, "node", "$1", "instance", "(.+)")
+            ) == 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Proxmox node {{ $labels.node }} has lost the QDevice
+            description: >-
+              Node {{ $labels.node }} has had no connection to the QDevice on the
+              Raspberry Pi for 10 minutes. The cluster keeps quorum while both nodes
+              are up, but losing either node now stops it.
+
+        # A guest set to start on boot (onboot=1) that is not running. Templates
+        # never run and are left out. Shutting a VM down on purpose for longer than
+        # 10 minutes (an offline migration) fires this too
+        - alert: ProxmoxGuestNotRunning
+          expr: |
+            max by (id, name, node) (pve_guest_info{template="0"})
+              and on (id) (max by (id) (pve_onboot_status) == 1)
+              and on (id) (max by (id) (pve_up{id=~"(qemu|lxc)/.+"}) == 0)
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Proxmox guest {{ $labels.name }} is not running
+            description: >-
+              Guest {{ $labels.name }} ({{ $labels.id }}) on node {{ $labels.node }}
+              should start on boot but has not been running for 10 minutes.
+
+        # The k3s VMs carry the tag k3s (Terraform); the PBS VM and the template are
+        # left out of the backup job on purpose and would fire forever
+        - alert: ProxmoxK3sVMNotBackedUp
+          expr: |
+            max by (id, name, node) (pve_guest_info{tags=~"(.*;)?k3s(;.*)?"})
+              and on (id) max by (id) (pve_not_backed_up_info)
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: k3s VM {{ $labels.name }} is in no backup job
+            description: >-
+              VM {{ $labels.name }} ({{ $labels.id }}) on node {{ $labels.node }} has not
+              been covered by any Proxmox backup job for an hour. Add it to the job
+              "k3s VMs to PBS" (Datacenter, Backup).
+
+        # One node down fails only its own scrape (ProxmoxNodeDown covers that).
+        # This fires when no scrape works: the exporter, its token or its
+        # NetworkPolicy is broken, and every other rule in this group is blind
+        - alert: ProxmoxExporterDown
+          expr: |
+            (max(up{job="pve-exporter"}) or vector(0)) == 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: No Proxmox metrics
+            description: >-
+              Prometheus has scraped neither Proxmox node through pve-exporter for 10
+              minutes, so the Proxmox alerts cannot fire. Check the pve-exporter pod in
+              namespace monitoring, its token Secret and its NetworkPolicy.

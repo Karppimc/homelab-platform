@@ -1,0 +1,290 @@
+# Unit tests for platform/alerts/proxmox.yaml, run by scripts/check-alert-rules.py
+# (promtool test rules). rules/proxmox.yaml is extracted from the PrometheusRule.
+#
+# The exporter is scraped once per Proxmox node, so most series exist twice,
+# with instance="pve" and instance="pve2", as in the cluster.
+rule_files:
+  - rules/proxmox.yaml
+evaluation_interval: 1m
+
+tests:
+  - name: a healthy cluster raises nothing
+    interval: 1m
+    input_series:
+      - series: 'pve_up{id="cluster/homelab", instance="pve"}'
+        values: '1x90'
+      - series: 'pve_up{id="cluster/homelab", instance="pve2"}'
+        values: '1x90'
+      - series: 'pve_up{id="node/pve", instance="pve"}'
+        values: '1x90'
+      - series: 'pve_up{id="node/pve2", instance="pve"}'
+        values: '1x90'
+      - series: 'pve_qdevice_up{id="cluster/homelab", instance="pve"}'
+        values: '1x90'
+      - series: 'pve_qdevice_up{id="cluster/homelab", instance="pve2"}'
+        values: '1x90'
+      - series: >-
+          pve_guest_info{id="qemu/212", name="k3s-worker-2", node="pve2", tags="k3s;terraform;worker",
+          template="0", type="qemu", instance="pve"}
+        values: '1x90'
+      - series: 'pve_onboot_status{id="qemu/212", node="pve2", type="qemu", instance="pve2"}'
+        values: '1x90'
+      - series: 'pve_up{id="qemu/212", instance="pve"}'
+        values: '1x90'
+      - series: 'up{job="pve-exporter", instance="pve"}'
+        values: '1x90'
+      - series: 'up{job="pve-exporter", instance="pve2"}'
+        values: '1x90'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: ProxmoxClusterNotQuorate
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: ProxmoxNodeDown
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: ProxmoxQDeviceDown
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: ProxmoxGuestNotRunning
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: ProxmoxK3sVMNotBackedUp
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: ProxmoxExporterDown
+        exp_alerts: []
+
+  - name: in a split, the node without quorum fires after 2 minutes even though the other still has it
+    interval: 1m
+    input_series:
+      - series: 'pve_up{id="cluster/homelab", instance="pve"}'
+        values: '1x10'
+      - series: 'pve_up{id="cluster/homelab", instance="pve2"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: ProxmoxClusterNotQuorate
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: ProxmoxClusterNotQuorate
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              node: pve2
+            exp_annotations:
+              summary: Proxmox node pve2 has no quorum
+              description: >-
+                Node pve2 has seen the cluster without quorum for 2 minutes.
+                Its /etc/pve is read-only: running VMs keep running, but nothing can be
+                started or changed. Check `pvecm status` on the node.
+
+  - name: a node that is down fires after 5 minutes, named by the node and not the scrape
+    interval: 1m
+    input_series:
+      # pve2 is down: only pve still reports, and it reports pve2 offline
+      - series: 'pve_up{id="node/pve", instance="pve"}'
+        values: '1x10'
+      - series: 'pve_up{id="node/pve2", instance="pve"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ProxmoxNodeDown
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: ProxmoxNodeDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              node: pve2
+            exp_annotations:
+              summary: "Proxmox node pve2 is down"
+              description: >-
+                The cluster has reported node pve2 offline for 5 minutes. Its VMs are down with it, and the
+                cluster runs on its last spare vote.
+
+  - name: a node is not down while any report says it is up
+    interval: 1m
+    input_series:
+      - series: 'pve_up{id="node/pve2", instance="pve"}'
+        values: '0x10'
+      - series: 'pve_up{id="node/pve2", instance="pve2"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ProxmoxNodeDown
+        exp_alerts: []
+
+  - name: a lost QDevice fires per node after 10 minutes
+    interval: 1m
+    input_series:
+      - series: 'pve_qdevice_up{id="cluster/homelab", instance="pve"}'
+        values: '0x15'
+      - series: 'pve_qdevice_up{id="cluster/homelab", instance="pve2"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: ProxmoxQDeviceDown
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: ProxmoxQDeviceDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              node: pve
+            exp_annotations:
+              summary: "Proxmox node pve has lost the QDevice"
+              description: >-
+                Node pve has had no connection to the QDevice on the Raspberry Pi for 10 minutes. The cluster
+                keeps quorum while both nodes are up, but losing either node now stops it.
+          - exp_labels:
+              severity: warning
+              node: pve2
+            exp_annotations:
+              summary: "Proxmox node pve2 has lost the QDevice"
+              description: >-
+                Node pve2 has had no connection to the QDevice on the Raspberry Pi for 10 minutes. The cluster
+                keeps quorum while both nodes are up, but losing either node now stops it.
+
+  - name: a stopped guest with onboot fires after 10 minutes; templates and guests without onboot do not
+    interval: 1m
+    input_series:
+      # k3s-worker-2: onboot, stopped, reported by both scrapes
+      - series: >-
+          pve_guest_info{id="qemu/212", name="k3s-worker-2", node="pve2", tags="k3s;terraform;worker",
+          template="0", type="qemu", instance="pve"}
+        values: '1x15'
+      - series: >-
+          pve_guest_info{id="qemu/212", name="k3s-worker-2", node="pve2", tags="k3s;terraform;worker",
+          template="0", type="qemu", instance="pve2"}
+        values: '1x15'
+      - series: 'pve_onboot_status{id="qemu/212", node="pve2", type="qemu", instance="pve2"}'
+        values: '1x15'
+      - series: 'pve_up{id="qemu/212", instance="pve"}'
+        values: '0x15'
+      - series: 'pve_up{id="qemu/212", instance="pve2"}'
+        values: '0x15'
+      # The template: stopped by nature (and never onboot)
+      - series: >-
+          pve_guest_info{id="qemu/9000", name="ubuntu-2404-template", node="pve", template="1", type="qemu",
+          instance="pve"}
+        values: '1x15'
+      - series: 'pve_up{id="qemu/9000", instance="pve"}'
+        values: '0x15'
+      # A stopped VM that is not set to start on boot
+      - series: 'pve_guest_info{id="qemu/400", name="scratch", node="pve", template="0", type="qemu", instance="pve"}'
+        values: '1x15'
+      - series: 'pve_onboot_status{id="qemu/400", node="pve", type="qemu", instance="pve"}'
+        values: '0x15'
+      - series: 'pve_up{id="qemu/400", instance="pve"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: ProxmoxGuestNotRunning
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: ProxmoxGuestNotRunning
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              id: qemu/212
+              name: k3s-worker-2
+              node: pve2
+            exp_annotations:
+              summary: "Proxmox guest k3s-worker-2 is not running"
+              description: >-
+                Guest k3s-worker-2 (qemu/212) on node pve2 should start on boot but has not been running for
+                10 minutes.
+
+  - name: a k3s VM outside every backup job fires after an hour; the PBS VM does not
+    interval: 5m
+    input_series:
+      - series: >-
+          pve_guest_info{id="qemu/211", name="k3s-worker-1", node="pve", tags="k3s;terraform;worker",
+          template="0", type="qemu", instance="pve"}
+        values: '1x20'
+      - series: 'pve_not_backed_up_info{id="qemu/211", instance="pve"}'
+        values: '1x20'
+      - series: 'pve_not_backed_up_info{id="qemu/211", instance="pve2"}'
+        values: '1x20'
+      - series: >-
+          pve_guest_info{id="qemu/300", name="pbs", node="pve2", tags="backup;terraform", template="0",
+          type="qemu", instance="pve"}
+        values: '1x20'
+      - series: 'pve_not_backed_up_info{id="qemu/300", instance="pve"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 55m
+        alertname: ProxmoxK3sVMNotBackedUp
+        exp_alerts: []
+      - eval_time: 65m
+        alertname: ProxmoxK3sVMNotBackedUp
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              id: qemu/211
+              name: k3s-worker-1
+              node: pve
+            exp_annotations:
+              summary: "k3s VM k3s-worker-1 is in no backup job"
+              description: >-
+                VM k3s-worker-1 (qemu/211) on node pve has not been covered by any Proxmox backup job for an
+                hour. Add it to the job "k3s VMs to PBS" (Datacenter, Backup).
+
+  - name: the tag match is exact, so a tag that only contains k3s does not count
+    interval: 5m
+    input_series:
+      - series: >-
+          pve_guest_info{id="qemu/500", name="k3s-lab", node="pve", tags="k3s-lab;terraform", template="0",
+          type="qemu", instance="pve"}
+        values: '1x20'
+      - series: 'pve_not_backed_up_info{id="qemu/500", instance="pve"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: ProxmoxK3sVMNotBackedUp
+        exp_alerts: []
+
+  - name: the exporter is down when no scrape works, and not when one node is down
+    interval: 1m
+    input_series:
+      - series: 'up{job="pve-exporter", instance="pve"}'
+        values: '0x30'
+      - series: 'up{job="pve-exporter", instance="pve2"}'
+        values: '1x10 0x20'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: ProxmoxExporterDown
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: ProxmoxExporterDown
+        exp_alerts: []
+      - eval_time: 22m
+        alertname: ProxmoxExporterDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "No Proxmox metrics"
+              description: >-
+                Prometheus has scraped neither Proxmox node through pve-exporter for 10 minutes, so the
+                Proxmox alerts cannot fire. Check the pve-exporter pod in namespace monitoring, its token
+                Secret and its NetworkPolicy.
+
+  - name: the exporter is down when its scrape target is gone entirely
+    interval: 1m
+    input_series:
+      - series: 'pve_up{id="node/pve", instance="pve"}'
+        values: '1x15'
+    alert_rule_test:
+      - eval_time: 11m
+        alertname: ProxmoxExporterDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "No Proxmox metrics"
+              description: >-
+                Prometheus has scraped neither Proxmox node through pve-exporter for 10 minutes, so the
+                Proxmox alerts cannot fire. Check the pve-exporter pod in namespace monitoring, its token
+                Secret and its NetworkPolicy.
