@@ -15,19 +15,23 @@ flowchart LR
     dev[Developer workstation<br/>Terraform · Ansible · kubectl]
     gh[(GitHub<br/>homelab-platform)]
 
-    subgraph pve[Proxmox VE · Lenovo Y50-70]
-        tpl[Ubuntu 24.04<br/>cloud-init template]
-        subgraph k3s[k3s cluster · 1 control plane + 2 workers]
-            argo[Argo CD<br/>app-of-apps]
-            apps[Workloads<br/>e.g. podinfo]
-            obs[Observability<br/>Prometheus · Loki · Grafana]
-            kyv[Kyverno<br/>admission policies]
+    subgraph pvec[Proxmox VE cluster · homelab]
+        subgraph pve[pve · Lenovo Y50-70]
+            tpl[Ubuntu 24.04<br/>cloud-init template]
+            subgraph k3s[k3s cluster · 1 control plane + 2 workers]
+                argo[Argo CD<br/>app-of-apps]
+                apps[Workloads<br/>e.g. podinfo]
+                obs[Observability<br/>Prometheus · Loki · Grafana]
+                kyv[Kyverno<br/>admission policies]
+            end
         end
+        pve2[pve2 · ThinkCentre M920q<br/>no VMs yet]
     end
 
-    pi[Raspberry Pi<br/>production site<br/>out of scope]
+    pi[Raspberry Pi<br/>production site, out of scope<br/>QDevice: third quorum vote]
 
     dev -- terraform apply<br/>API token --> pve
+    pi -. quorum vote<br/>TCP 5403 .-> pvec
     dev -- ansible-playbook<br/>bootstrap --> k3s
     dev -- git push --> gh
     tpl -. clone .-> k3s
@@ -38,19 +42,21 @@ flowchart LR
     kyv -- admit or deny --> apps
 ```
 
-The production website runs on a separate Raspberry Pi and is intentionally kept out of this platform. Experimentation and production do not share infrastructure.
+The production website runs on a separate Raspberry Pi and is intentionally kept out of this platform. Experimentation and production do not share infrastructure. The Pi's only part in the platform is a small daemon, installed by hand, that gives the two-node Proxmox cluster its third quorum vote; nothing from this repository runs on or deploys to it.
 
 ## Hardware
 
-| Component | Spec |
-|---|---|
-| Host | Lenovo Y50-70 (2014 laptop) |
-| CPU | Intel Core i7-4720HQ, 4 cores / 8 threads |
-| Memory | 16 GB |
-| Storage | 1 TB SATA SSD (ext4 + LVM-thin) |
-| Hypervisor | Proxmox VE 9 |
+| Component | `pve` | `pve2` |
+|---|---|---|
+| Model | Lenovo Y50-70 (2014 laptop) | Lenovo ThinkCentre M920q (mini PC) |
+| CPU | Intel Core i7-4720HQ, 4 cores / 8 threads | Intel Core i5-9400T, 6 cores / 6 threads |
+| Memory | 16 GB | 16 GB |
+| Storage | 1 TB SATA SSD (ext4 + LVM-thin) | 512 GB SATA SSD (ext4 + LVM-thin) |
+| Hypervisor | Proxmox VE 9 | Proxmox VE 9 |
 
-Running a platform on a decade-old laptop is a deliberate constraint: it forces resource-conscious decisions about what each component actually needs.
+The two nodes form one Proxmox cluster; a Raspberry Pi acts as the QDevice, the third vote that keeps the cluster writable when one node is down.
+
+Running a platform on a decade-old laptop is a deliberate constraint: it forces resource-conscious decisions about what each component actually needs. The second node adds capacity without lifting that constraint: the k3s VMs are moved onto it in a separate, planned step.
 
 ## Tech stack
 
@@ -385,6 +391,10 @@ Security is treated as a platform feature, not an afterthought.
 | Lean Argo CD install | Dex and notifications disabled, single replicas and memory limits on every component; HA brings nothing on a single physical host |
 | Pinned versions everywhere | Providers, k3s and (later) charts and images are pinned, so a rebuild produces the same platform as last time |
 | Separate production host | A broken experiment should never take down a live site |
+| Two Proxmox nodes plus a QDevice, not three nodes | Two nodes alone have no majority: losing either one leaves the other read-only, unable to start or change VMs. A QDevice on the existing Raspberry Pi gives the third vote for a few megabytes of RAM, where a third node would cost hardware and power. The Pi only votes: it holds no VMs and no cluster configuration |
+| The QDevice is installed by hand | The Pi is production and stays outside this repository's automation. Its whole footprint is one Debian package; the root SSH access that `pvecm qdevice setup` needs is granted with a key limited to one source IP and removed right after |
+| Tie-breaker favours the node with the VMs | With the `ffsplit` algorithm and the lowest-node-ID tie-breaker, a split between the two nodes leaves `pve`, which runs the k3s VMs, with quorum |
+| Segmentation offloads off on the M920q's NIC | The Intel I219-LM's e1000e driver is known to hang under load with TSO/GSO enabled; a hung NIC drops the node out of the cluster, while doing the work in software costs little CPU at 1 Gbit/s |
 | `.home.arpa` for internal names | Reserved for home networks (RFC 8375), so it never collides with a real domain |
 
 Detailed Architecture Decision Records will live in `docs/adr/`.
