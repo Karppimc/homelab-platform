@@ -140,3 +140,62 @@ variable "k3s_nodes" {
     error_message = "Each node's disk must be a whole number of at least 10 (GB)."
   }
 }
+
+variable "pbs" {
+  description = "Proxmox Backup Server VM. data_datastore_id is the node-local storage on the backup HDD. Disk sizes in GB, memory in MB."
+  type = object({
+    vm_id             = number
+    node_name         = string
+    cores             = number
+    memory            = number
+    os_disk           = number
+    data_disk         = number
+    data_datastore_id = string
+  })
+  default = {
+    vm_id             = 300
+    node_name         = "pve2"
+    cores             = 2
+    memory            = 4096
+    os_disk           = 32
+    data_disk         = 2700
+    data_datastore_id = "usb-backup"
+  }
+
+  validation {
+    condition     = contains(var.proxmox_nodes, var.pbs.node_name)
+    error_message = "The pbs.node_name must be one of proxmox_nodes."
+  }
+
+  validation {
+    condition     = var.pbs.vm_id >= 100 && var.pbs.vm_id <= 999999999 && floor(var.pbs.vm_id) == var.pbs.vm_id
+    error_message = "The pbs.vm_id must be a whole number from 100 to 999999999."
+  }
+
+  validation {
+    condition     = var.pbs.cores >= 2 && var.pbs.memory >= 2048 && var.pbs.os_disk >= 32
+    error_message = "PBS needs at least 2 cores, 2048 MB of memory and a 32 GB OS disk."
+  }
+
+  validation {
+    condition     = var.pbs.data_disk >= 10 && floor(var.pbs.data_disk) == var.pbs.data_disk && length(trimspace(var.pbs.data_datastore_id)) > 0
+    error_message = "The pbs.data_disk must be a whole number of at least 10 (GB), and pbs.data_datastore_id must not be empty."
+  }
+}
+
+variable "pbs_iso" {
+  description = "Proxmox Backup Server installer ISO, downloaded by the node itself and checked against its SHA256 (from https://enterprise.proxmox.com/iso/SHA256SUMS)."
+  type = object({
+    url    = string
+    sha256 = string
+  })
+  default = {
+    url    = "https://enterprise.proxmox.com/iso/proxmox-backup-server_4.2-1.iso"
+    sha256 = "2fb299deac3929253712c9c3dfc9237edbe70af83c8848467616b771a1d5453e"
+  }
+
+  validation {
+    condition     = can(regex("^https://.+\\.iso$", var.pbs_iso.url)) && can(regex("^[0-9a-f]{64}$", var.pbs_iso.sha256))
+    error_message = "The pbs_iso.url must be an https URL of an .iso file, and pbs_iso.sha256 a 64-character lowercase hex SHA256."
+  }
+}
