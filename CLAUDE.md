@@ -10,12 +10,26 @@ A portfolio **Internal Developer Platform** built on repurposed hardware, demons
 
 | Item | Value |
 |---|---|
-| Hypervisor | Proxmox VE 9.2 on a Lenovo Y50-70 (i7-4720HQ, 16 GB RAM, 1 TB SATA SSD, ext4 + LVM-thin) |
-| Proxmox host | `pve.home.arpa`, `https://192.168.1.50:8006`, node name `pve` |
+| Hypervisor | Proxmox VE 9.3, two-node cluster `homelab` with a QDevice (table below) |
+| Terraform endpoint | `https://192.168.1.50:8006` (`pve`); every node answers the cluster API |
 | LAN | `192.168.1.0/24`, gateway/DNS `192.168.1.1` (ASUS RT-AC66U B1) |
-| DHCP pool | `.2`–`.229`. **`.230`–`.254` is reserved for static server IPs** |
-| VM template | ID `9000`, Ubuntu 24.04 cloud image, qemu-guest-agent baked in, empty machine-id |
-| Storage | VM disks and cloud-init on `local-lvm` |
+| DHCP pool | `.2`–`.229`. **`.230`–`.254` is reserved for static server IPs**. `pve` (.50) and the Pi (.196) are inside the pool and have DHCP reservations in the router |
+| VM template | ID `9000` on `pve`, Ubuntu 24.04 cloud image, qemu-guest-agent baked in, empty machine-id |
+| Storage | VM disks and cloud-init on `local-lvm`, local to each node (nothing is shared) |
+
+### Proxmox cluster
+
+| Member | Hardware | Address | Role |
+|---|---|---|---|
+| `pve` (node ID 1) | Lenovo Y50-70: i7-4720HQ, 16 GB RAM, 1 TB SATA SSD, ext4 + LVM-thin | `pve.home.arpa`, 192.168.1.50 | Runs every k3s VM |
+| `pve2` (node ID 2) | Lenovo ThinkCentre M920q: i5-9400T (6 cores), 16 GB RAM in one of two slots, 512 GB SATA SSD, ext4 + LVM-thin | `pve2.home.arpa`, 192.168.1.240 | No VMs yet (#59) |
+| QDevice | Raspberry Pi `kubepi` (Debian 13), the production web server | 192.168.1.196 (eth0), TCP 5403 | `corosync-qnetd`: the third vote, nothing else |
+
+- One corosync link (link0) over the LAN. Expected votes 3, quorum 2: any one member can be down. QDevice algorithm `ffsplit`, tie-breaker lowest node ID: if the two nodes lose each other but both still reach the Pi, `pve` (the node with the VMs) keeps quorum
+- Without quorum `/etc/pve` is read-only: running VMs keep running, but nothing can be started or changed, and `onboot` VMs do not start after a reboot. With two members down, `pvecm expected 1` on the survivor restores quorum until the others return
+- Upgrade both nodes together (one at a time) so they run the same Proxmox version
+- `pve2`'s Intel I219-LM (e1000e) has TSO/GSO/GRO off (`post-up /sbin/ethtool -K nic0 tso off gso off gro off` on `nic0` in `/etc/network/interfaces`) against the driver's "Detected Hardware Unit Hang", which would drop the node out of the cluster
+- Changing a member's IP after it has joined means editing `corosync.conf` and certificates by hand: pick the address before joining. If a join fails with `hostname verification failed`, the target's web certificate lacks its IP: `pvecm updatecerts --force` there
 
 ### k3s cluster
 
@@ -29,9 +43,9 @@ A portfolio **Internal Developer Platform** built on repurposed hardware, demons
 - Default k3s components are enabled (Traefik, ServiceLB, local-path, metrics-server)
 - The control plane is tainted `CriticalAddonsOnly=true:NoExecute` (set by the k3s playbook: `config.yaml` for fresh installs, `k8s_taint` for existing nodes). Only k3s system components tolerate it. **DaemonSets that must run on every node (node-exporter, Alloy) need a `CriticalAddonsOnly` toleration**; a toleration limited to `effect: NoSchedule` is not enough. Heavy workloads also keep a control-plane anti node affinity as a second guard. The control plane API server alone uses ~2.3 GiB after the Kyverno CRDs
 - SSH user on all VMs: `santeri` (key-based only)
-- Total RAM budget is tight: ~12 GB for VMs + ~2 GB for the host. Check memory before adding workloads or nodes.
+- Total RAM budget on `pve` is tight: ~12 GB for VMs + ~2 GB for the host. Check memory before adding workloads or nodes.
 
-The production website (karppimc.com) runs on a separate Raspberry Pi and is **out of scope**. Never touch it from this repo.
+The production website (karppimc.com) runs on a separate Raspberry Pi and is **out of scope**. Never touch it from this repo: no Ansible, Terraform or other automation against it. Its one platform role, the QDevice, was installed by hand (the Debian package `corosync-qnetd`). `pvecm qdevice setup` needs root SSH from the node that runs it, so for a re-setup: add that node's `/root/.ssh/id_rsa.pub` to the Pi's `/root/.ssh/authorized_keys` prefixed with `from="<node IP>"`, run the command, delete the key, and check that `ssh -o BatchMode=yes root@192.168.1.196 true` is denied. Never enable root password login on the Pi.
 
 ## Repository layout
 
@@ -108,6 +122,10 @@ All work happens in **WSL (Debian)**, not on the Windows filesystem. Ansible ref
 ## Common commands
 
 ```bash
+# Proxmox cluster (as root on a node; the Pi command with sudo on the Pi)
+pvecm status              # expect Quorate: Yes, Total votes: 3, Flags: Quorate Qdevice
+corosync-qnetd-tool -l    # on the Pi: both nodes listed, votes ACK
+
 # Infrastructure
 cd infra/terraform/proxmox
 terraform plan            # always read the plan before applying
@@ -203,6 +221,8 @@ Full rebuild: `terraform destroy` → `terraform apply` → `ansible-playbook pl
 ## Known gaps / TODO
 
 - Terraform state is local → move to a remote backend before multiple people run Terraform
+- All k3s VMs still run on `pve`; Terraform has one `node_name` for every VM → per-VM placement in #59
+- Corosync has a single link over the LAN, and nothing monitors the Proxmox cluster: a lost quorum shows only in the Proxmox UI and `pvecm status`, not in Prometheus or Discord. The QDevice runs on the production Pi, so updating or rebooting it costs the cluster its spare vote for that time
 - The local CA has to be imported by hand into every device's trust store (README, "TLS"); until then browsers still warn. Firefox uses its own store. Nothing alerts on a certificate that fails to renew
 - `*.home.arpa` names resolve only via the Windows hosts file → proper LAN DNS (router firmware or in-cluster DNS) later
 - `local-path` volumes are pinned to one node (Prometheus on k3s-worker-2, Loki on k3s-worker-1): if that node is lost, so is its data, and moving the pod means deleting the PVC → replicated storage (e.g. Longhorn) if data ever matters
