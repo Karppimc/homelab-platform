@@ -1,0 +1,33 @@
+# The exporter answers Prometheus only, and talks to the Proxmox API only. It
+# needs no DNS: the targets are IP addresses (servicemonitor.yaml).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pve-exporter
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: pve-exporter
+    app.kubernetes.io/part-of: monitoring
+    app.kubernetes.io/managed-by: argocd
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: pve-exporter
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 9221
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.168.1.50/32
+        - ipBlock:
+            cidr: 192.168.1.240/32
+      ports:
+        - protocol: TCP
+          port: 8006
