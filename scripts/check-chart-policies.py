@@ -13,6 +13,12 @@ For every Application in platform/apps/ that has a Helm chart source, the script
    Policies that match Pods reach the controllers through Kyverno's autogen, as
    they do at admission in the cluster.
 
+Applications that deploy a directory of plain manifests from this repository
+(a `path` source without a Chart.yaml) are checked the same way: their workloads
+are read from the directory instead of rendered. Directories without workloads
+(policies, alert rules) are listed and skipped. Local charts (the service chart,
+the namespace baseline) have their own check scripts.
+
 Policies that deny (validationActions contains Deny) fail the run. Policies that
 only audit are reported as warnings: they reject nothing in the cluster either.
 
@@ -39,6 +45,8 @@ from pathlib import Path
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+# Path sources from this repository; Argo CD reads them from GitHub, the script from the checkout
+THIS_REPO = re.compile(r"https://github\.com/karppimc/homelab-platform(\.git)?", re.IGNORECASE)
 WORKLOAD_KINDS = ("Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Job", "CronJob", "Pod")
 
 
@@ -101,6 +109,39 @@ def helm_charts(apps_dir):
                     "values": values,
                 })
     return charts
+
+
+def manifest_dirs(apps_dir):
+    """One dict per source that deploys a directory of plain manifests from this repository."""
+    dirs = []
+    for path in sorted(apps_dir.glob("*.yaml")):
+        for doc in load_documents(path.read_text()):
+            if doc.get("kind") != "Application":
+                continue
+            spec = doc["spec"]
+            for source in spec.get("sources") or [spec["source"]]:
+                if "path" not in source or not THIS_REPO.fullmatch(source["repoURL"]):
+                    continue
+                directory = REPO_ROOT / source["path"]
+                if (directory / "Chart.yaml").exists():
+                    continue
+                if not directory.is_dir():
+                    fail(f"{path}: source path '{source['path']}' is not a directory in this repository")
+                dirs.append({
+                    "app": doc["metadata"]["name"],
+                    "path": directory,
+                    # Cluster-scoped sources (policies) name no destination namespace
+                    "namespace": spec["destination"].get("namespace") or "default",
+                })
+    return dirs
+
+
+def read_manifests(directory):
+    """The documents in a manifest directory, as Argo CD reads it (not recursive)."""
+    documents = []
+    for path in sorted(directory.glob("*.yaml")) + sorted(directory.glob("*.yml")):
+        documents += load_documents(path.read_text())
+    return documents
 
 
 def render(chart, kubernetes_version):
@@ -182,15 +223,13 @@ def main():
     charts = helm_charts(args.apps)
     if not charts:
         fail(f"no Helm chart found in the Applications in {args.apps}")
+    dirs = manifest_dirs(args.apps)
 
     print(f"Kubernetes {kubernetes_version}, {len(denying)} denying and {len(auditing)} audit-only policies, "
-          f"{len(exceptions)} exceptions, {len(charts)} charts\n")
+          f"{len(exceptions)} exceptions, {len(charts)} charts, {len(dirs)} manifest directories\n")
     failed, warned = [], []
-    for chart in charts:
-        print(f"=== {chart['app']}: {chart['chart']} {chart['version']} (namespace {chart['namespace']})")
-        resources = workloads(render(chart, kubernetes_version), chart["namespace"])
-        if not resources:
-            fail(f"{chart['app']}: the rendered chart has no workloads; nothing would be checked")
+
+    def check(app, resources):
         for resource in resources:
             hook = (resource["metadata"].get("annotations") or {}).get("helm.sh/hook")
             print(f"  {resource['kind']}/{resource['metadata']['name']}" + (f"  [hook: {hook}]" if hook else ""))
@@ -200,18 +239,37 @@ def main():
             if denying:
                 print("--- denying policies")
                 if not kyverno_apply(denying, exceptions, resources_file.name):
-                    failed.append(chart["app"])
+                    failed.append(app)
             if auditing:
                 print("--- audit-only policies (warnings, do not fail the check)")
                 if not kyverno_apply(auditing, exceptions, resources_file.name):
-                    warned.append(chart["app"])
+                    warned.append(app)
         print()
+
+    for chart in charts:
+        print(f"=== {chart['app']}: {chart['chart']} {chart['version']} (namespace {chart['namespace']})")
+        resources = workloads(render(chart, kubernetes_version), chart["namespace"])
+        if not resources:
+            fail(f"{chart['app']}: the rendered chart has no workloads; nothing would be checked")
+        check(chart["app"], resources)
+
+    checked_dirs = 0
+    for directory in dirs:
+        label = directory["path"].relative_to(REPO_ROOT)
+        resources = workloads(read_manifests(directory["path"]), directory["namespace"])
+        if not resources:
+            print(f"=== {directory['app']}: {label} has no workloads, skipped\n")
+            continue
+        print(f"=== {directory['app']}: {label} (namespace {directory['namespace']})")
+        check(directory["app"], resources)
+        checked_dirs += 1
 
     if warned:
         print(f"WARNING: audit-only policy violations in: {', '.join(warned)}")
     if failed:
         fail(f"policy violations in: {', '.join(failed)}")
-    print(f"All {len(charts)} charts pass the denying policies.")
+    print(f"All {len(charts)} charts and {checked_dirs} manifest directories with workloads "
+          "pass the denying policies.")
 
 
 if __name__ == "__main__":
