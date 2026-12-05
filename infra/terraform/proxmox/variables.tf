@@ -14,6 +14,13 @@ variable "proxmox_nodes" {
   description = "Names of the nodes in the Proxmox cluster. Every k3s node's node_name must be one of them."
   type        = set(string)
   default     = ["pve", "pve2"]
+
+  validation {
+    condition = length(var.proxmox_nodes) > 0 && alltrue([
+      for name in var.proxmox_nodes : can(regex("^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$", name))
+    ])
+    error_message = "The proxmox_nodes must not be empty, and each name must be a valid host name: letters, digits and hyphens, not starting or ending with a hyphen."
+  }
 }
 
 variable "template_id" {
