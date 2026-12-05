@@ -18,20 +18,21 @@ flowchart LR
     subgraph pvec[Proxmox VE cluster · homelab]
         subgraph pve[pve · Lenovo Y50-70]
             tpl[Ubuntu 24.04<br/>cloud-init template]
-            subgraph k3s[k3s cluster · 1 control plane + 2 workers]
+            subgraph k3s[k3s cluster · control plane + worker-1]
                 argo[Argo CD<br/>app-of-apps]
                 apps[Workloads<br/>e.g. podinfo]
                 obs[Observability<br/>Prometheus · Loki · Grafana]
                 kyv[Kyverno<br/>admission policies]
             end
         end
-        pve2[pve2 · ThinkCentre M920q<br/>no VMs yet]
+        pve2[pve2 · ThinkCentre M920q<br/>k3s-worker-2]
     end
 
     pi[Raspberry Pi<br/>production site, out of scope<br/>QDevice: third quorum vote]
 
     dev -- terraform apply<br/>API token --> pve
     pi -. quorum vote<br/>TCP 5403 .-> pvec
+    pve2 -. joins as a worker .- k3s
     dev -- ansible-playbook<br/>bootstrap --> k3s
     dev -- git push --> gh
     tpl -. clone .-> k3s
@@ -56,7 +57,7 @@ The production website runs on a separate Raspberry Pi and is intentionally kept
 
 The two nodes form one Proxmox cluster; a Raspberry Pi acts as the QDevice, the third vote that keeps the cluster writable when one node is down.
 
-Running a platform on a decade-old laptop is a deliberate constraint: it forces resource-conscious decisions about what each component actually needs. The second node adds capacity without lifting that constraint: the k3s VMs are moved onto it in a separate, planned step.
+Running a platform on a decade-old laptop is a deliberate constraint: it forces resource-conscious decisions about what each component actually needs. The second node adds capacity without lifting that constraint: one k3s worker runs on it, and every VM's node is a single value in Terraform.
 
 ## Tech stack
 
@@ -395,6 +396,7 @@ Security is treated as a platform feature, not an afterthought.
 | The QDevice is installed by hand | The Pi is production and stays outside this repository's automation. Its whole footprint is one Debian package; the root SSH access that `pvecm qdevice setup` needs is granted with a key limited to one source IP and removed right after |
 | Tie-breaker favours the node with the VMs | With the `ffsplit` algorithm and the lowest-node-ID tie-breaker, a split between the two nodes leaves `pve`, which runs the k3s VMs, with quorum |
 | Segmentation offloads off on the M920q's NIC | The Intel I219-LM's e1000e driver is known to hang under load with TSO/GSO enabled; a hung NIC drops the node out of the cluster, while doing the work in software costs little CPU at 1 Gbit/s |
+| A VM's node is one value; moving it is a migration | Each VM in `k3s_nodes` names its Proxmox node, and the module sets `migrate = true`: a change moves the VM with its disk instead of the provider's default of destroying and re-creating it, which would lose a worker's local volumes. The template stays on one node; VMs for the other are cloned there and migrated, because local storage cannot be cloned across nodes |
 | `.home.arpa` for internal names | Reserved for home networks (RFC 8375), so it never collides with a real domain |
 
 Detailed Architecture Decision Records will live in `docs/adr/`.

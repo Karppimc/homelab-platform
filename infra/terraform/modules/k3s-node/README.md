@@ -4,6 +4,13 @@ Creates one k3s node as a Proxmox VM cloned from a cloud-init template.
 
 The VM gets a static IPv4 address, one user with an SSH key (through cloud-init), the QEMU guest agent enabled and the tags `terraform`, `k3s` and its role. The module creates the VM only: k3s itself is installed by Ansible.
 
+## Placement and migration
+
+- `node_name` is the Proxmox node the VM runs on. Changing it **migrates** the VM (`migrate = true`): the disk, and everything on it, moves with the VM. The provider's default would destroy and re-create it.
+- The template lives on one node (`template_node_name`). A VM for another node is cloned on the template's node and then migrated, because Proxmox cannot clone across nodes from non-shared storage such as `local-lvm`. No copy of the template is needed on the other nodes.
+- Changes to the `clone` block are ignored (`lifecycle.ignore_changes`): its attributes force a replacement, and they only matter when the VM is created. Changing `template_id` or `template_node_name` therefore affects new VMs only.
+- The provider migrates a running VM online. Between hosts with different CPUs and `cpu.type = "host"`, shut the VM down first so the migration runs offline.
+
 ## Usage
 
 ```hcl
@@ -14,9 +21,10 @@ module "k3s_node" {
   vm_id = 211
   role  = "worker"
 
-  node_name    = "pve"
-  datastore_id = "local-lvm"
-  template_id  = 9000
+  node_name          = "pve2"
+  datastore_id       = "local-lvm"
+  template_id        = 9000
+  template_node_name = "pve"
 
   ip                    = "192.168.1.231"
   network_prefix_length = 24
@@ -52,9 +60,10 @@ All inputs are required: the module has no defaults, so nothing about the enviro
 | `name` | Name of the VM, also its hostname. | `string` | kebab-case, starts with a letter |
 | `vm_id` | Proxmox VM ID of the node. Must be unique in the Proxmox cluster. | `number` | whole number, 100–999999999 |
 | `role` | Role of the node in the k3s cluster, added to the VM as a tag. | `string` | `control-plane` or `worker` |
-| `node_name` | Name of the Proxmox node the VM is created on. | `string` | valid host name |
+| `node_name` | Name of the Proxmox node the VM is created on. Changing it migrates the VM. | `string` | valid host name |
 | `datastore_id` | Proxmox datastore that holds both the VM disk and the cloud-init drive. | `string` | not empty |
 | `template_id` | VM ID of the cloud-init template the VM is cloned from. | `number` | whole number, 100–999999999 |
+| `template_node_name` | Name of the Proxmox node that holds the template. When it differs from `node_name`, the VM is cloned there and migrated to `node_name`. | `string` | valid host name |
 | `ip` | Static IPv4 address of the VM, without a prefix length. | `string` | valid IPv4 address |
 | `network_prefix_length` | Prefix length of the subnet the VM is in (24 means /24). | `number` | whole number, 1–32 |
 | `gateway` | IPv4 address of the default gateway of the VM. | `string` | valid IPv4 address |

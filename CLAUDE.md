@@ -21,8 +21,8 @@ A portfolio **Internal Developer Platform** built on repurposed hardware, demons
 
 | Member | Hardware | Address | Role |
 |---|---|---|---|
-| `pve` (node ID 1) | Lenovo Y50-70: i7-4720HQ, 16 GB RAM, 1 TB SATA SSD, ext4 + LVM-thin | `pve.home.arpa`, 192.168.1.50 | Runs every k3s VM |
-| `pve2` (node ID 2) | Lenovo ThinkCentre M920q: i5-9400T (6 cores), 16 GB RAM in one of two slots, 512 GB SATA SSD, ext4 + LVM-thin | `pve2.home.arpa`, 192.168.1.240 | No VMs yet (#59) |
+| `pve` (node ID 1) | Lenovo Y50-70: i7-4720HQ, 16 GB RAM, 1 TB SATA SSD, ext4 + LVM-thin | `pve.home.arpa`, 192.168.1.50 | `k3s-cp-1`, `k3s-worker-1`; holds template 9000 |
+| `pve2` (node ID 2) | Lenovo ThinkCentre M920q: i5-9400T (6 cores), 16 GB RAM in one of two slots, 512 GB SATA SSD, ext4 + LVM-thin | `pve2.home.arpa`, 192.168.1.240 | `k3s-worker-2` |
 | QDevice | Raspberry Pi `kubepi` (Debian 13), the production web server | 192.168.1.196 (eth0), TCP 5403 | `corosync-qnetd`: the third vote, nothing else |
 
 - One corosync link (link0) over the LAN. Expected votes 3, quorum 2: any one member can be down. QDevice algorithm `ffsplit`, tie-breaker lowest node ID: if the two nodes lose each other but both still reach the Pi, `pve` (the node with the VMs) keeps quorum
@@ -33,17 +33,18 @@ A portfolio **Internal Developer Platform** built on repurposed hardware, demons
 
 ### k3s cluster
 
-| Node | VM ID | IP | vCPU | RAM | Disk |
-|---|---|---|---|---|---|
-| k3s-cp-1 (control plane) | 201 | 192.168.1.230 | 2 | 4 GB | 30 GB |
-| k3s-worker-1 | 211 | 192.168.1.231 | 3 | 4 GB | 50 GB |
-| k3s-worker-2 | 212 | 192.168.1.232 | 3 | 4 GB | 50 GB |
+| Node | Proxmox node | VM ID | IP | vCPU | RAM | Disk |
+|---|---|---|---|---|---|---|
+| k3s-cp-1 (control plane) | `pve` | 201 | 192.168.1.230 | 2 | 4 GB | 30 GB |
+| k3s-worker-1 | `pve` | 211 | 192.168.1.231 | 3 | 4 GB | 50 GB |
+| k3s-worker-2 | `pve2` | 212 | 192.168.1.232 | 3 | 4 GB | 50 GB |
 
 - k3s version pinned to `v1.36.5+k3s1` in Ansible vars
 - Default k3s components are enabled (Traefik, ServiceLB, local-path, metrics-server)
 - The control plane is tainted `CriticalAddonsOnly=true:NoExecute` (set by the k3s playbook: `config.yaml` for fresh installs, `k8s_taint` for existing nodes). Only k3s system components tolerate it. **DaemonSets that must run on every node (node-exporter, Alloy) need a `CriticalAddonsOnly` toleration**; a toleration limited to `effect: NoSchedule` is not enough. Heavy workloads also keep a control-plane anti node affinity as a second guard. The control plane API server alone uses ~2.3 GiB after the Kyverno CRDs
 - SSH user on all VMs: `santeri` (key-based only)
-- Total RAM budget on `pve` is tight: ~12 GB for VMs + ~2 GB for the host. Check memory before adding workloads or nodes.
+- RAM budget per Proxmox node: ~14 GB for VMs + ~2 GB for the host; `pve` runs 8 GB of VMs, `pve2` 4 GB. Check memory before adding workloads or nodes.
+- A VM's Proxmox node is `node_name` in `k3s_nodes` (Terraform). Changing it migrates the VM with its disk (`migrate = true`, never a re-create). The hosts have different CPUs and the VMs use `cpu.type = host`, so drain the k3s node and shut the VM down before `terraform apply`: the migration then runs offline
 
 The production website (karppimc.com) runs on a separate Raspberry Pi and is **out of scope**. Never touch it from this repo: no Ansible, Terraform or other automation against it. Its one platform role, the QDevice, was installed by hand (the Debian package `corosync-qnetd`). `pvecm qdevice setup` needs root SSH from the node that runs it, so for a re-setup: add that node's `/root/.ssh/id_rsa.pub` to the Pi's `/root/.ssh/authorized_keys` prefixed with `from="<node IP>"`, run the command, delete the key, and check that `ssh -o BatchMode=yes root@192.168.1.196 true` is denied. Never enable root password login on the Pi.
 
@@ -221,7 +222,7 @@ Full rebuild: `terraform destroy` → `terraform apply` → `ansible-playbook pl
 ## Known gaps / TODO
 
 - Terraform state is local → move to a remote backend before multiple people run Terraform
-- All k3s VMs still run on `pve`; Terraform has one `node_name` for every VM → per-VM placement in #59
+- VMs use `cpu.type = host` and the hosts' CPUs differ (Haswell, Coffee Lake), so a VM can move between nodes only while shut down → a common CPU model (e.g. `x86-64-v3`) would allow live migration and later HA
 - Corosync has a single link over the LAN, and nothing monitors the Proxmox cluster: a lost quorum shows only in the Proxmox UI and `pvecm status`, not in Prometheus or Discord. The QDevice runs on the production Pi, so updating or rebooting it costs the cluster its spare vote for that time
 - The local CA has to be imported by hand into every device's trust store (README, "TLS"); until then browsers still warn. Firefox uses its own store. Nothing alerts on a certificate that fails to renew
 - `*.home.arpa` names resolve only via the Windows hosts file → proper LAN DNS (router firmware or in-cluster DNS) later

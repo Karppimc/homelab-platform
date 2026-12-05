@@ -10,16 +10,34 @@ variable "proxmox_api_token" {
   sensitive   = true
 }
 
-variable "node_name" {
-  description = "Name of the Proxmox node the VMs are created on."
-  type        = string
-  default     = "pve"
+variable "proxmox_nodes" {
+  description = "Names of the nodes in the Proxmox cluster. Every k3s node's node_name must be one of them."
+  type        = set(string)
+  default     = ["pve", "pve2"]
+
+  validation {
+    condition = length(var.proxmox_nodes) > 0 && alltrue([
+      for name in var.proxmox_nodes : can(regex("^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$", name))
+    ])
+    error_message = "The proxmox_nodes must not be empty, and each name must be a valid host name: letters, digits and hyphens, not starting or ending with a hyphen."
+  }
 }
 
 variable "template_id" {
   description = "VM ID of the cloud-init template the nodes are cloned from."
   type        = number
   default     = 9000
+}
+
+variable "template_node_name" {
+  description = "Name of the Proxmox node that holds the template. VMs on other nodes are cloned there and migrated."
+  type        = string
+  default     = "pve"
+
+  validation {
+    condition     = contains(var.proxmox_nodes, var.template_node_name)
+    error_message = "The template_node_name must be one of proxmox_nodes."
+  }
 }
 
 variable "datastore_id" {
@@ -73,19 +91,25 @@ variable "network_prefix_length" {
 }
 
 variable "k3s_nodes" {
-  description = "Nodes of the k3s cluster, keyed by VM name. Add or remove an entry to resize the cluster. Memory is in MB, disk in GB."
+  description = "Nodes of the k3s cluster, keyed by VM name. Add or remove an entry to resize the cluster; change node_name to migrate a VM to another Proxmox node. Memory is in MB, disk in GB."
   type = map(object({
-    vm_id  = number
-    role   = string
-    ip     = string
-    cores  = number
-    memory = number
-    disk   = number
+    vm_id     = number
+    node_name = string
+    role      = string
+    ip        = string
+    cores     = number
+    memory    = number
+    disk      = number
   }))
   default = {
-    "k3s-cp-1"     = { vm_id = 201, role = "control-plane", ip = "192.168.1.230", cores = 2, memory = 4096, disk = 30 }
-    "k3s-worker-1" = { vm_id = 211, role = "worker", ip = "192.168.1.231", cores = 3, memory = 4096, disk = 50 }
-    "k3s-worker-2" = { vm_id = 212, role = "worker", ip = "192.168.1.232", cores = 3, memory = 4096, disk = 50 }
+    "k3s-cp-1"     = { vm_id = 201, node_name = "pve", role = "control-plane", ip = "192.168.1.230", cores = 2, memory = 4096, disk = 30 }
+    "k3s-worker-1" = { vm_id = 211, node_name = "pve", role = "worker", ip = "192.168.1.231", cores = 3, memory = 4096, disk = 50 }
+    "k3s-worker-2" = { vm_id = 212, node_name = "pve2", role = "worker", ip = "192.168.1.232", cores = 3, memory = 4096, disk = 50 }
+  }
+
+  validation {
+    condition     = alltrue([for node in values(var.k3s_nodes) : contains(var.proxmox_nodes, node.node_name)])
+    error_message = "Each node's node_name must be one of proxmox_nodes."
   }
 
   validation {

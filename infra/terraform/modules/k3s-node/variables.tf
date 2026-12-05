@@ -58,6 +58,16 @@ variable "template_id" {
   }
 }
 
+variable "template_node_name" {
+  description = "Name of the Proxmox node that holds the template. When it differs from node_name, the VM is cloned there and migrated to node_name."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$", var.template_node_name))
+    error_message = "The template_node_name must be a valid host name: letters, digits and hyphens, not starting or ending with a hyphen."
+  }
+}
+
 variable "ip" {
   description = "Static IPv4 address of the VM, without a prefix length."
   type        = string
