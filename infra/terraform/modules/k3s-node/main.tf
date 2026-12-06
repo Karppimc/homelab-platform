@@ -13,6 +13,12 @@ resource "proxmox_virtual_environment_vm" "this" {
   # destroy and re-create it, which would lose everything on its disk.
   migrate = true
 
+  # Never reboot a k3s node from an apply: a change that needs a restart (such
+  # as the CPU type) would otherwise reboot every node in the plan at once. The
+  # change waits as a pending Proxmox change until the node is drained and
+  # rebooted from Proxmox (a reboot inside the guest does not apply it).
+  reboot_after_update = false
+
   clone {
     vm_id = var.template_id
     # Proxmox cannot clone across nodes from non-shared storage; with the
@@ -33,7 +39,7 @@ resource "proxmox_virtual_environment_vm" "this" {
 
   cpu {
     cores = var.cores
-    type  = "host"
+    type  = var.cpu_type
   }
 
   memory {

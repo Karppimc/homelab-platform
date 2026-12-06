@@ -199,3 +199,14 @@ variable "pbs_iso" {
     error_message = "The pbs_iso.url must be an https URL of an .iso file, and pbs_iso.sha256 a 64-character lowercase hex SHA256."
   }
 }
+
+variable "vm_cpu_type" {
+  description = "QEMU CPU model of the k3s VMs. x86-64-v3 runs on both Proxmox nodes (i7-4720HQ Haswell, i5-9400T Coffee Lake), so a VM can live-migrate between them; \"host\" would expose each host's own CPU and allow offline moves only."
+  type        = string
+  default     = "x86-64-v3"
+
+  validation {
+    condition     = contains(["x86-64-v2-AES", "x86-64-v3", "host"], var.vm_cpu_type)
+    error_message = "The vm_cpu_type must be x86-64-v2-AES, x86-64-v3 (both nodes support it) or host."
+  }
+}

@@ -9,7 +9,11 @@ The VM gets a static IPv4 address, one user with an SSH key (through cloud-init)
 - `node_name` is the Proxmox node the VM runs on. Changing it **migrates** the VM (`migrate = true`): the disk, and everything on it, moves with the VM. The provider's default would destroy and re-create it.
 - The template lives on one node (`template_node_name`). A VM for another node is cloned on the template's node and then migrated, because Proxmox cannot clone across nodes from non-shared storage such as `local-lvm`. No copy of the template is needed on the other nodes.
 - Changes to the `clone` block are ignored (`lifecycle.ignore_changes`): its attributes force a replacement, and they only matter when the VM is created. Changing `template_id` or `template_node_name` therefore affects new VMs only.
-- The provider migrates a running VM online. Between hosts with different CPUs and `cpu.type = "host"`, shut the VM down first so the migration runs offline.
+- The provider migrates a running VM online. That works between hosts with different CPUs only when `cpu_type` is a model both support (e.g. `x86-64-v3`); with `"host"`, shut the VM down first so the migration runs offline.
+
+## Changes that need a reboot
+
+The module sets `reboot_after_update = false`: an apply never reboots a VM. A change that needs a restart (such as `cpu_type`) is stored as a pending Proxmox change, and the provider prints a warning. Drain the k3s node, reboot the VM from Proxmox (the UI's Reboot or `qm reboot <id>`; a reboot inside the guest does not apply pending changes), then uncordon it. One node at a time, the control plane last.
 
 ## Usage
 
@@ -31,9 +35,10 @@ module "k3s_node" {
   gateway               = "192.168.1.1"
   dns_servers           = ["192.168.1.1"]
 
-  cores  = 3
-  memory = 4096
-  disk   = 50
+  cores    = 3
+  cpu_type = "x86-64-v3"
+  memory   = 4096
+  disk     = 50
 
   username       = "santeri"
   ssh_public_key = file(pathexpand("~/.ssh/id_ed25519.pub"))
@@ -69,6 +74,7 @@ All inputs are required: the module has no defaults, so nothing about the enviro
 | `gateway` | IPv4 address of the default gateway of the VM. | `string` | valid IPv4 address |
 | `dns_servers` | IPv4 addresses of the DNS servers the VM uses. | `list(string)` | non-empty, valid IPv4 addresses |
 | `cores` | Number of CPU cores of the VM. | `number` | whole number, at least 1 |
+| `cpu_type` | QEMU CPU model of the VM. A model both Proxmox nodes support (not `host`) lets the VM live-migrate between nodes with different CPUs. | `string` | QEMU CPU model name |
 | `memory` | Memory of the VM in MB. | `number` | whole number, at least 1024 |
 | `disk` | Size of the VM disk in GB. | `number` | whole number, at least 10 |
 | `username` | Name of the user that cloud-init creates on the VM. | `string` | valid Linux user name |

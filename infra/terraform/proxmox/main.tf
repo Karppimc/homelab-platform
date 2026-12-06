@@ -16,9 +16,10 @@ module "k3s_node" {
   gateway               = var.gateway
   dns_servers           = [var.gateway]
 
-  cores  = each.value.cores
-  memory = each.value.memory
-  disk   = each.value.disk
+  cores    = each.value.cores
+  cpu_type = var.vm_cpu_type
+  memory   = each.value.memory
+  disk     = each.value.disk
 
   username       = var.vm_username
   ssh_public_key = file(pathexpand(var.ssh_public_key_path))
