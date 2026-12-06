@@ -1,0 +1,44 @@
+---
+# Package repositories in the deb822 format of Proxmox VE 9. The enterprise
+# repositories stay in place, disabled: the installer adds them, and a missing
+# file would come back with the next proxmox-ve upgrade
+- name: Write the package repositories
+  ansible.builtin.template:
+    src: "{{ item }}.sources.j2"
+    dest: "/etc/apt/sources.list.d/{{ item }}.sources"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - pve-enterprise
+    - ceph
+    - proxmox
+  notify: Update the APT cache
+
+# A fresh node still has the enterprise repository enabled: refresh the cache
+# now, before the installs below, not at the end of the play
+- name: Apply the repository change before installing packages
+  ansible.builtin.meta: flush_handlers
+
+- name: Install ethtool for the NIC offload settings
+  ansible.builtin.apt:
+    name: ethtool
+    state: present
+  when: proxmox_host_offload_off_nics | length > 0
+
+# The line goes into the NIC's own stanza, so it runs whenever ifupdown2 brings
+# the NIC up; the Proxmox UI keeps such lines when it rewrites the file
+- name: Turn off segmentation offloads on the listed NICs
+  ansible.builtin.lineinfile:
+    path: /etc/network/interfaces
+    insertafter: "^iface {{ item }} inet manual$"
+    regexp: "^\\s*post-up /sbin/ethtool -K {{ item }} "
+    line: "        post-up /sbin/ethtool -K {{ item }} tso off gso off gro off"
+  loop: "{{ proxmox_host_offload_off_nics }}"
+  notify: Reload the network configuration
+
+- name: Install the corosync QDevice client
+  ansible.builtin.apt:
+    name: corosync-qdevice
+    state: present
+  when: proxmox_host_qdevice_client | bool
