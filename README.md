@@ -406,6 +406,8 @@ Security is treated as a platform feature, not an afterthought.
 | The backup disk is a virtual disk, not a passthrough | Passing a host disk to a VM needs root, which the Terraform token is not. LVM storage on the HDD with one large virtual disk keeps the whole VM in code and gives PBS the same disk |
 | Segmentation offloads off on the M920q's NIC | The Intel I219-LM's e1000e driver is known to hang under load with TSO/GSO enabled; a hung NIC drops the node out of the cluster, while doing the work in software costs little CPU at 1 Gbit/s |
 | A VM's node is one value; moving it is a migration | Each VM in `k3s_nodes` names its Proxmox node, and the module sets `migrate = true`: a change moves the VM with its disk instead of the provider's default of destroying and re-creating it, which would lose a worker's local volumes. The template stays on one node; VMs for the other are cloned there and migrated, because local storage cannot be cloned across nodes |
+| A common CPU model instead of `host` | `host` passes each machine's own CPU to the VM, so a running VM cannot move between the 2014 laptop and the 2018 mini PC. `x86-64-v3` is the newest model both support: the VMs keep AVX2 and FMA and live-migrate between the nodes with a pause of tens of milliseconds |
+| An apply never reboots a node | The provider may reboot a VM to apply a change; one CPU change on every node would then restart the whole k3s cluster at once. Terraform only stores such changes as pending in Proxmox, and they are rolled out one drained node at a time |
 | `.home.arpa` for internal names | Reserved for home networks (RFC 8375), so it never collides with a real domain |
 
 Detailed Architecture Decision Records will live in `docs/adr/`.
