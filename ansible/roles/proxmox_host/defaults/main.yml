@@ -1,0 +1,15 @@
+---
+# Debian release the Proxmox VE packages are built for (Proxmox VE 9 = trixie)
+proxmox_host_debian_suite: trixie
+
+# Ceph release of the enterprise repository that the installer adds; the role
+# keeps it, disabled, so apt never asks for a subscription
+proxmox_host_ceph_release: squid
+
+# Network interfaces that get TSO, GSO and GRO turned off at every boot. Set per
+# host in host_vars: only NICs with the e1000e "Detected Hardware Unit Hang" bug
+proxmox_host_offload_off_nics: []
+
+# Install the corosync QDevice client. Needed while the cluster has an even
+# number of nodes and a QDevice gives the extra vote
+proxmox_host_qdevice_client: true

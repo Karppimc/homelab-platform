@@ -1,0 +1,13 @@
+---
+# Configuration of the Proxmox VE hosts that is not in the cluster's shared
+# /etc/pve: package repositories, NIC workarounds, the QDevice client.
+# Cluster creation and joining stay manual (CLAUDE.md, "Adding a Proxmox node").
+#   ansible-playbook playbooks/proxmox.yml --check --diff
+#   ansible-playbook playbooks/proxmox.yml
+- name: Configure the Proxmox VE hosts
+  hosts: proxmox
+  # One node at a time: a network reload on both at once could cut quorum
+  serial: 1
+  gather_facts: false
+  roles:
+    - proxmox_host

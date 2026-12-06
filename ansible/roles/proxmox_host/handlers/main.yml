@@ -1,0 +1,9 @@
+---
+- name: Update the APT cache
+  ansible.builtin.apt:
+    update_cache: true
+
+# ifreload applies /etc/network/interfaces without taking the bridge down
+- name: Reload the network configuration
+  ansible.builtin.command: ifreload -a
+  changed_when: true

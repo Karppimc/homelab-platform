@@ -1,0 +1,5 @@
+---
+# Intel I219-LM (e1000e): "Detected Hardware Unit Hang" under load with the
+# segmentation offloads on
+proxmox_host_offload_off_nics:
+  - nic0

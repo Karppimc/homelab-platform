@@ -32,6 +32,18 @@ A portfolio **Internal Developer Platform** built on repurposed hardware, demons
 - Changing a member's IP after it has joined means editing `corosync.conf` and certificates by hand: pick the address before joining. If a join fails with `hostname verification failed`, the target's web certificate lacks its IP: `pvecm updatecerts --force` there
 - Proxmox alerts (`platform/alerts/proxmox.yaml`): `ProxmoxClusterNotQuorate` and `ProxmoxNodeDown` (critical), `ProxmoxQDeviceDown`, `ProxmoxGuestNotRunning` (onboot=1 but stopped for 10 minutes, so an offline migration longer than that fires it), `ProxmoxK3sVMNotBackedUp` (VMs tagged `k3s` outside every backup job) and `ProxmoxExporterDown`
 
+### Adding a Proxmox node
+
+1. Check the CPU first: it must support `x86-64-v3` (Intel Haswell or AMD Zen 1 and newer): `for f in avx avx2 bmi1 bmi2 fma movbe f16c abm xsave; do grep -qw $f /proc/cpuinfo && echo "$f ok" || echo "$f MISSING"; done`. An older CPU would force every k3s VM down to `x86-64-v2-AES`
+2. Install Proxmox VE (same major and minor version as the cluster), ext4 + LVM-thin, a static IP from `.230`–`.254`, hostname `pveN.home.arpa`. Pick the address for good: changing it after the join is manual work
+3. Verify its SSH host key (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` in its web shell) against `ssh-keyscan -t ed25519 <ip> | ssh-keygen -lf -`, then add it to `~/.ssh/known_hosts`
+4. Join from the new node: `pvecm add 192.168.1.50 --link0 <new ip>`. The cluster's `/etc/pve` arrives with it: storage (`pbs-main`), backup jobs (node "All"), notifications, and the Ansible key in `authorized_keys`
+5. Add the node to `proxmox` in `ansible/inventory/hosts.yml` (and `host_vars/<node>.yml` for NIC workarounds; check its driver with `readlink /sys/class/net/nic0/device/driver`), then `ansible-playbook playbooks/proxmox.yml --check --diff` and the real run. This upgrades nothing: run `apt dist-upgrade` so it matches the other nodes
+6. QDevice: with an **odd** number of nodes, remove it (`pvecm qdevice remove`; Proxmox recommends a QDevice only for even node counts) and set `proxmox_host_qdevice_client: false` in `group_vars/proxmox`; the Pi's `corosync-qnetd` can then be stopped. With an even number again, set it up as described under the Pi rule below
+7. Monitoring: add an endpoint for the node to `platform/pve-exporter/servicemonitor.yaml` and its IP to the egress of `platform/pve-exporter/networkpolicy.yaml`
+8. Terraform: add the name to `proxmox_nodes`; a VM moves there by changing its `node_name` (a live migration)
+9. Update the tables in this file and the README's hardware table
+
 ### Backups (Proxmox Backup Server)
 
 | Item | Value |
@@ -92,6 +104,8 @@ ansible/                   Ansible: k3s installation, Argo CD bootstrap
   playbooks/bootstrap-secrets.yml  (localhost; creates in-cluster Secrets: random ones once, e.g. grafana-admin, and
                            vault-backed ones on every run, e.g. alertmanager-discord)
   playbooks/argocd.yml     (runs on localhost via kubeconfig; Helm install only on a fresh cluster)
+  playbooks/proxmox.yml    the Proxmox hosts (group proxmox, as root): package repositories, NIC offload fix,
+                           QDevice client; role roles/proxmox_host, per-host settings in inventory/host_vars/
 platform/                  GitOps: everything here is deployed by Argo CD from GitHub main
   bootstrap/root.yaml      root Application, applied by the argocd playbook
   apps/                    one Application per component (argocd.yaml = self-management)
@@ -170,6 +184,7 @@ ansible all -m ping
 ansible-playbook playbooks/k3s.yml
 ansible-playbook playbooks/bootstrap-secrets.yml
 ansible-playbook playbooks/argocd.yml
+ansible-playbook playbooks/proxmox.yml --check --diff   # Proxmox hosts; expect changed=0, then run without --check
 
 # The UIs have certificates from the local CA; trust ~/.homelab-ca/ca.crt once per device (README, "TLS").
 # Argo CD UI: https://argocd.home.arpa (Windows hosts file → 192.168.1.230),
@@ -213,6 +228,7 @@ Full rebuild: `terraform destroy` → `terraform apply` → `ansible-playbook pl
 - Alertmanager's Discord webhook URL is `vault_alertmanager_discord_webhook_url` in Ansible Vault; `bootstrap-secrets.yml` writes it to the Secret `alertmanager-discord` (namespace monitoring), which Alertmanager mounts and reads as a file. Alertmanager does not start without the Secret: after a rebuild run `bootstrap-secrets.yml` before `argocd.yml`. To rotate: new webhook in Discord, `ansible-vault edit`, re-run the playbook
 - prometheus-pve-exporter reads the Proxmox API as `pve-exporter@pve` with the token `pve-exporter@pve!prometheus` (privilege-separated; user and token both have only `PVEAuditor` on `/`, created by hand with `pveum`). The token value is `vault_pve_exporter_token_value` in Ansible Vault; `bootstrap-secrets.yml` writes it to the Secret `pve-exporter` (namespace monitoring). To rotate: `pveum user token remove pve-exporter@pve prometheus`, `token add ... --privsep 1`, `pveum acl modify / --tokens 'pve-exporter@pve!prometheus' --roles PVEAuditor` (removing a token removes its ACL), `ansible-vault edit`, re-run the playbook, restart the exporter. Never print the vault to check a value: test its shape with `grep -c` against a pattern
 - Proxmox VE and PBS post to the same Discord channel through their own webhook ("Proxmox"), stored only as the secret `webhook` (`<id>/<token>`, the part after `/api/webhooks/`) of the `discord` target on each system (`/etc/pve/priv/notifications.cfg`, PBS `notifications-priv.cfg`) and in the password manager. The target's URL holds only `{{ secrets.webhook }}`. To rotate: new webhook in Discord, edit the secret of both targets, press Test on each, delete the old webhook
+- Ansible reaches the Proxmox hosts as root with its own key `~/.ssh/id_ed25519_proxmox` (passphrase, loaded by keychain in `~/.bashrc`). Its public key (comment `ansible-proxmox@homelab-platform`) is in `/etc/pve/priv/authorized_keys`, which `/root/.ssh/authorized_keys` links to on every node, so one line covers every node, future ones too. Host keys were checked against `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on each node before they went into `~/.ssh/known_hosts`. To revoke: delete that line on any node. To rotate: new key, add the new line, test `ansible proxmox -m ansible.builtin.ping`, delete the old line
 - The local CA (cert-manager signs Ingress certificates with it) lives on the workstation in `~/.homelab-ca/` (`ca.key`, `ca.crt`), outside the repo. `bootstrap-secrets.yml` creates it once and writes it to the Secret `homelab-ca` in namespace `cert-manager` on every run, so a rebuilt cluster gets the same CA and devices keep trusting it. Back up `ca.key` (password manager); if it is lost, a new CA is created and has to be trusted again. Never copy `ca.key` anywhere else; `ca.crt` is public
 
 ## Conventions
