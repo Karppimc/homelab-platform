@@ -121,6 +121,16 @@ variable "cores" {
   }
 }
 
+variable "cpu_type" {
+  description = "QEMU CPU model of the VM. A model both Proxmox nodes support (not \"host\") lets the VM live-migrate between nodes with different CPUs."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9][A-Za-z0-9_.-]*$", var.cpu_type))
+    error_message = "The cpu_type must be a QEMU CPU model name, e.g. x86-64-v3 or host."
+  }
+}
+
 variable "memory" {
   description = "Memory of the VM in MB."
   type        = number
