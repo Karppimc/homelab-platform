@@ -41,7 +41,7 @@ A portfolio **Internal Developer Platform** built on repurposed hardware, demons
 | Datastore | `main`, ext4, `/mnt/datastore/main` inside the PBS VM |
 | Proxmox storage | `pbs-main` (all nodes, content `backup`, keep all: pruning is PBS's job), fingerprint pinned |
 | Credentials | PBS user `pve@pbs` (no password) with token `pve@pbs!cluster`; both have only `DatastoreBackup` on `/datastore/main`: back up and restore their own backups, never prune or delete. The token secret lives only in `/etc/pve/priv/storage/pbs-main.pw` and the password manager |
-| Jobs | Proxmox backup job `k3s VMs to PBS`: VMs 201, 211, 212, daily 02:30, snapshot mode, `repeat-missed` (a job missed while the cluster was off runs at the next start). PBS: prune 04:00 (keep 7 daily, 4 weekly, 6 monthly), garbage collection 05:00, verify Saturdays 06:00 (skip verified, re-verify after 30 days) |
+| Jobs | Proxmox backup job `k3s VMs to PBS`: VMs 201, 211, 212, daily 02:30, snapshot mode, `repeat-missed` (a job missed while the cluster was off runs at the next start). Job `cloud-init template to PBS`: template 9000, Sundays 03:30, `repeat-missed` (the template never changes, so weekly is enough and dedup makes each run nearly free). Only the PBS VM (300) is in no job, on purpose. PBS: prune 04:00 (keep 7 daily, 4 weekly, 6 monthly), garbage collection 05:00, verify Saturdays 06:00 (skip verified, re-verify after 30 days) |
 
 - A backup is incremental and deduplicated: the first run of the three VMs stored about 6.7 GiB of chunks for 20 GiB of data
 - **Restore** (tested 2026-12-05 with worker-2's backup, 50 GB in 71 s). A restored k3s VM is a copy of the live node (IP, k3s identity), so it must not reach the LAN while the original runs:
@@ -255,7 +255,7 @@ Full rebuild: `terraform destroy` → `terraform apply` → `ansible-playbook pl
 ## Known gaps / TODO
 
 - Terraform state is local → move to a remote backend before multiple people run Terraform
-- Backups stay on site: one USB HDD in `pve2`, no off-site copy, and the PBS VM itself is not backed up. Mail to root (the default notification target) has not been checked to reach anyone; Discord gets the warnings and errors. Template 9000 is not in the backup job
+- Backups stay on site: one USB HDD in `pve2`, no off-site copy, and the PBS VM itself is not backed up. Mail to root (the default notification target) has not been checked to reach anyone; Discord gets the warnings and errors
 - Prometheus and Loki keep 7 days, counted back from their newest data: if the cluster is off longer than that, their history is deleted when it starts again (happened 2026-12-05 after 9.5 days off). The PBS backups hold the VM disks, so a backup from before the shutdown can bring it back
 - VMs use `cpu.type = host` and the hosts' CPUs differ (Haswell, Coffee Lake), so a VM can move between nodes only while shut down → a common CPU model (e.g. `x86-64-v3`) would allow live migration and later HA
 - Corosync has a single link over the LAN. The QDevice runs on the production Pi, so updating or rebooting it costs the cluster its spare vote for that time (`ProxmoxQDeviceDown` fires after 10 minutes). The Proxmox alerts (`platform/alerts/proxmox.yaml`) depend on prometheus-pve-exporter inside the k3s cluster: if the k3s VMs are down, nothing reports the Proxmox cluster either
