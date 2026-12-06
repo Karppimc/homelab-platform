@@ -15,6 +15,11 @@
     - proxmox
   notify: Update the APT cache
 
+# A fresh node still has the enterprise repository enabled: refresh the cache
+# now, before the installs below, not at the end of the play
+- name: Apply the repository change before installing packages
+  ansible.builtin.meta: flush_handlers
+
 - name: Install ethtool for the NIC offload settings
   ansible.builtin.apt:
     name: ethtool
