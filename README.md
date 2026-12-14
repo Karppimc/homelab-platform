@@ -28,7 +28,7 @@ flowchart LR
         pve2[pve2 · ThinkCentre M920q<br/>k3s-worker-2 · Proxmox Backup Server]
     end
 
-    hdd[(USB HDD 3 TB<br/>backup datastore)]
+    hdd[(USB HDD 1 TB<br/>backup datastore)]
 
     pi[Raspberry Pi<br/>production site, out of scope<br/>QDevice: third quorum vote]
 
@@ -58,7 +58,7 @@ The production website runs on a separate Raspberry Pi and is intentionally kept
 | Memory | 16 GB | 16 GB |
 | Storage | 1 TB SATA SSD (ext4 + LVM-thin) | 512 GB SATA SSD (ext4 + LVM-thin) |
 | Hypervisor | Proxmox VE 9 | Proxmox VE 9 |
-| Backup storage | – | 3 TB HDD over USB 3 (Proxmox Backup Server datastore) |
+| Backup storage | – | 1 TB SSHD over USB 3 (Proxmox Backup Server datastore) |
 
 The two nodes form one Proxmox cluster; a Raspberry Pi acts as the QDevice, the third vote that keeps the cluster writable when one node is down.
 

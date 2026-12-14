@@ -21,7 +21,7 @@ What the platform needs to come back after a loss, where each piece is kept, and
 | Proxmox cluster configuration in `/etc/pve` (storage, backup jobs, notifications, users, tokens, ACLs, corosync) | Replicated by pmxcfs on both nodes | The other node; not in PBS | A surviving node keeps it; a node that joins again receives it |
 | Proxmox host configuration outside `/etc/pve` (repositories, NIC fix, QDevice client) | Each node | The Ansible role `proxmox_host` | `ansible-playbook playbooks/proxmox.yml` |
 | PBS VM 300 and its configuration (datastore, user, token, jobs, notifications) | `pve2`, OS disk on `local-lvm` | **None** | Reinstall PBS, attach the existing data disk, recreate the configuration from CLAUDE.md ("Backups"). Not tested |
-| The backups themselves | Datastore `main` on the USB HDD in `pve2` | **None, on site only** | Known gap (CLAUDE.md) |
+| The backups themselves | Datastore `main` on the USB disk in `pve2` | **None, on site only** | Known gap (CLAUDE.md). Replacing the disk: CLAUDE.md, "Replacing the backup disk"; the backups up to 2026-12-08 stay on the old Toshiba disk |
 | Root passwords (`pve`, `pve2`, PBS), PBS token secret, the Discord webhooks | The systems | Keeper | Re-enter; webhooks can also be recreated in Discord |
 | QDevice on the Raspberry Pi | `corosync-qnetd` on the Pi | None needed | Reinstall the package and run `pvecm qdevice setup` (CLAUDE.md, the Pi rule) |
 | Metrics and logs history | Prometheus and Loki volumes inside the worker VMs | Only inside the VM backups; 7-day retention | Restore the worker VM; history older than 7 days before the newest data is deleted on start |
