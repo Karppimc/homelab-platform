@@ -246,6 +246,7 @@ Full rebuild: `terraform destroy` → `terraform apply` → `ansible-playbook pl
 
 - **Protected `main`:** the ruleset `golden-path: main` (managed by `/golden-path:setup-branch-policy`) blocks direct pushes, force pushes and deletion for everyone, the owner included; there are no bypass actors. Every change goes through a PR with a green `validate` check and resolved conversations, merged by squash; the head branch is deleted after the merge. Approvals are 0 because the repo has one owner, whose merge is the approval. Break glass (e.g. CI itself is broken): an admin sets the ruleset to disabled in the repo settings, fixes, and re-enables it
 - **Conventional commits:** `feat(infra): ...`, `feat(ansible): ...`, `docs: ...`, `fix: ...`
+- **Issues:** portfolio-course tasks use `.github/ISSUE_TEMPLATE/task.md` (Goal, Acceptance criteria, Relevant job postings, Evidence). Each belongs to a milestone `M00 Foundation` … `M10 Operations` and carries its `module-NN` label next to one type label (`terraform`, `ansible`, `kubernetes`, `docs`, `ci`, `bug`); `adr`, `evidence`, `security` and `observability` are extra labels, `sandbox` marks experiments outside the portfolio. A module is done when its issues are closed and `docs/modules/NN-<name>.md` and its evidence exist
 - **LF line endings** enforced via `.gitattributes`
 - **Pin versions** (providers, k3s, charts, images). No `latest`.
 - **Idempotency:** playbooks must be safe to re-run (`creates:`, proper modules over raw shell where possible)
