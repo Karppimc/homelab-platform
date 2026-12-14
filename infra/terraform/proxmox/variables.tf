@@ -158,7 +158,7 @@ variable "pbs" {
     cores             = 2
     memory            = 4096
     os_disk           = 32
-    data_disk         = 2700
+    data_disk         = 900
     data_datastore_id = "usb-backup"
   }
 
