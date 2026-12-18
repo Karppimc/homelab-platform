@@ -13,3 +13,6 @@ crash.log
 # Kubernetes
 kubeconfig*
 *.kubeconfig
+
+# Built documentation site (mkdocs build)
+site/
