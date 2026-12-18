@@ -7,3 +7,10 @@
 - name: Reload the network configuration
   ansible.builtin.command: ifreload -a
   changed_when: true
+
+# logind holds no sessions that matter on a Proxmox host (no desktop), so a
+# restart is the simple way to load the drop-in
+- name: Restart logind
+  ansible.builtin.systemd_service:
+    name: systemd-logind
+    state: restarted
