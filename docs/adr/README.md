@@ -7,3 +7,18 @@ One record per decision that shaped this repo: the context, the options consider
 | 0001 | [Terraform provisions the Proxmox VMs](0001-terraform-provisions-the-proxmox-vms.md) | Accepted | 2026-10-19 |
 | 0002 | [Ansible installs k3s and bootstraps the cluster](0002-ansible-installs-k3s-and-bootstraps-the-cluster.md) | Accepted | 2026-10-19 |
 | 0003 | [The repository layout is kept as it grew](0003-the-repository-layout-is-kept-as-it-grew.md) | Accepted | 2026-12-14 |
+| 0004 | [Proxmox VE hosts the platform, not bare-metal k3s](0004-proxmox-ve-hosts-the-platform-not-bare-metal-k3s.md) | Accepted | 2026-10-19 |
+| 0005 | [VMs boot from cloud images configured by cloud-init](0005-vms-boot-from-cloud-images-configured-by-cloud-init.md) | Accepted | 2026-10-19 |
+| 0006 | [Proxmox storage is ext4 with LVM-thin, not ZFS](0006-proxmox-storage-is-ext4-with-lvm-thin-not-zfs.md) | Accepted | 2026-10-19 |
+| 0007 | [k3s is the Kubernetes distribution](0007-k3s-is-the-kubernetes-distribution.md) | Accepted | 2026-10-21 |
+| 0008 | [Ansible configures the Proxmox hosts too](0008-ansible-configures-the-proxmox-hosts-too.md) | Accepted | 2026-12-06 |
+| 0009 | [Every version is pinned](0009-every-version-is-pinned.md) | Accepted | 2026-10-21 |
+| 0010 | [Production stays on a separate host](0010-production-stays-on-a-separate-host.md) | Accepted | 2026-10-19 |
+| 0011 | [Two Proxmox nodes and a QDevice form the cluster](0011-two-proxmox-nodes-and-a-qdevice-form-the-cluster.md) | Accepted | 2026-12-05 |
+| 0012 | [The QDevice is installed by hand](0012-the-qdevice-is-installed-by-hand.md) | Accepted | 2026-12-05 |
+| 0013 | [The tie-breaker favours the node with the VMs](0013-the-tie-breaker-favours-the-node-with-the-vms.md) | Accepted | 2026-12-05 |
+| 0014 | [Segmentation offloads are off on the I219-LM NIC](0014-segmentation-offloads-are-off-on-the-i219-lm-nic.md) | Accepted | 2026-12-05 |
+| 0015 | [A VM's Proxmox node is one value and moving it migrates the VM](0015-a-vm-s-proxmox-node-is-one-value-and-moving-it-migrates-the.md) | Accepted | 2026-12-05 |
+| 0016 | [The k3s VMs use the CPU model x86-64-v3](0016-the-k3s-vms-use-the-cpu-model-x86-64-v3.md) | Accepted | 2026-12-06 |
+| 0017 | [An apply never reboots a node](0017-an-apply-never-reboots-a-node.md) | Accepted | 2026-12-06 |
+| 0018 | [Internal names use home.arpa](0018-internal-names-use-home-arpa.md) | Accepted | 2026-10-19 |
