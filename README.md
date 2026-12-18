@@ -8,6 +8,9 @@ The goal is not just to run Kubernetes, but to build a platform where a develope
 
 ---
 
+
+**Documentation site:** [karppimc.github.io/homelab-platform](https://karppimc.github.io/homelab-platform/) (onboarding, runbooks, decision records).
+
 ## Architecture
 
 ```mermaid
@@ -426,6 +429,10 @@ Every significant decision is an architecture decision record in [`docs/adr/`](d
 - [0047. Recovery is planned with a recovery matrix](docs/adr/0047-recovery-is-planned-with-a-recovery-matrix.md)
 - [0048. The backup client cannot delete backups](docs/adr/0048-the-backup-client-cannot-delete-backups.md)
 - [0049. The backup disk is a virtual disk on the HDD](docs/adr/0049-the-backup-disk-is-a-virtual-disk-on-the-hdd.md)
+
+**Documentation**
+
+- [0050. The documentation is a MkDocs site on GitHub Pages](docs/adr/0050-the-documentation-is-a-mkdocs-site-on-github-pages.md)
 
 **Repository**
 

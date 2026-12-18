@@ -1,0 +1,54 @@
+# Documentation site, published to GitHub Pages by .github/workflows/pages.yml
+# and built with --strict in the validate workflow. Keep to plain Markdown and
+# the features below: Zensical (the successor of Material for MkDocs) reads this
+# file as it is (ADR 0050).
+site_name: Homelab Platform
+site_description: A self-hosted internal developer platform on repurposed hardware
+site_url: https://karppimc.github.io/homelab-platform/
+repo_url: https://github.com/Karppimc/homelab-platform
+repo_name: Karppimc/homelab-platform
+edit_uri: edit/main/docs/
+
+# HANDOVER.md is a local, untracked file; never publish it
+exclude_docs: |
+  HANDOVER.md
+  requirements.txt
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - search.suggest
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+nav:
+  - Start here: index.md
+  - New engineer: new-engineer.md
+  - New project: new-project.md
+  - Golden path: golden-path.md
+  - Platform services: platform-services.md
+  - Runbooks:
+      - Recovery: recovery.md
+  - Decisions: adr/README.md
+  - Portfolio: portfolio.md

@@ -1,0 +1,5 @@
+# Documentation site (mkdocs.yml). Material for MkDocs reaches end of life on
+# 2027-05-05; the site uses only features its successor Zensical also reads
+# (ADR 0050)
+mkdocs==1.6.1
+mkdocs-material==9.8.3

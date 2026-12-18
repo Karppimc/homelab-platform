@@ -158,6 +158,8 @@ scripts/                   check-chart-policies.py: renders the charts in platfo
                            templates rendered for tests/alertmanager/ (compared with the expected files)
                            check-service-chart.sh: renders the service chart with tests/service-chart/values.yaml, then
                            kubeconform, schema negatives and the Kyverno policies
+mkdocs.yml                 documentation site (Material for MkDocs, GitHub Pages via .github/workflows/pages.yml);
+                           its pages are docs/*.md, its nav is in mkdocs.yml
 docs/adr/                  architecture decision records, one file per decision; README.md is the index (adr.sh keeps it in step)
 docs/recovery.md           recovery matrix (what is backed up where) and runbooks: control plane lost, Proxmox node
                            lost, workstation lost
@@ -254,6 +256,7 @@ Full rebuild: `terraform destroy` → `terraform apply` → `ansible-playbook pl
 - **Pin versions** (providers, k3s, charts, images). No `latest`.
 - **Idempotency:** playbooks must be safe to re-run (`creates:`, proper modules over raw shell where possible)
 - **Least privilege** for every service account and token
+- **Docs go in `docs/`** as Markdown and appear on the site (https://karppimc.github.io/homelab-platform/): a new page gets a `nav` entry in `mkdocs.yml`, a new ADR only goes into `docs/adr/` and the index. CI builds the site with `mkdocs build --strict` (job `docs`), so a broken link fails the PR. Use plain Markdown and the extensions already in `mkdocs.yml`: the site moves to Zensical before Material for MkDocs reaches end of life on 2027-05-05 (ADR 0050)
 - **Decisions get a record:** a choice between real alternatives gets an ADR in `docs/adr/`, written with `/golden-path:write-adr` in the PR that makes the decision (`docs/adr/README.md` is the index; a changed decision gets a new record that supersedes the old one). The README's "Design decisions" section is an index of the records, grouped by area: add the new record there too
 - **Every workload must pass the Kyverno policies:** memory request + limit on every container (including init and Helm hook containers), pinned image tag, `runAsNonRoot: true` with a numeric `runAsUser` when the image sets `USER` by name. Before adding a chart, bumping a chart version or changing a policy, run `scripts/check-chart-policies.py` (CI runs it too): it renders every chart and checks all workloads, **including Helm hook Jobs**: background scans never see hooks, and a rejected hook blocks the whole sync (for Argo CD itself, that means break glass)
 - **New workloads go through the namespace baseline:** add `platform/workloads/<name>.yaml` (file name = `name`) and an Application with `project: <name>`; do not use `CreateNamespace=true` or the `default` project for workloads. The baseline denies egress out of the namespace except DNS: a workload that calls something outside adds its own NetworkPolicy. Removing a workload file does not delete its namespace (`preserveResourcesOnDeletion`, `Prune=false` on the Namespace)

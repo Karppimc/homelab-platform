@@ -53,3 +53,4 @@ One record per decision that shaped this repo: the context, the options consider
 | 0047 | [Recovery is planned with a recovery matrix](0047-recovery-is-planned-with-a-recovery-matrix.md) | Accepted | 2026-12-06 |
 | 0048 | [The backup client cannot delete backups](0048-the-backup-client-cannot-delete-backups.md) | Accepted | 2026-12-05 |
 | 0049 | [The backup disk is a virtual disk on the HDD](0049-the-backup-disk-is-a-virtual-disk-on-the-hdd.md) | Accepted | 2026-12-05 |
+| 0050 | [The documentation is a MkDocs site on GitHub Pages](0050-the-documentation-is-a-mkdocs-site-on-github-pages.md) | Accepted | 2026-12-18 |

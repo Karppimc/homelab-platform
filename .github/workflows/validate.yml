@@ -182,13 +182,28 @@ jobs:
       - name: chart policies
         run: scripts/check-chart-policies.py
 
+  # The documentation site must build without warnings (broken links, missing
+  # pages); .github/workflows/pages.yml publishes it from main
+  docs:
+    name: docs
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install MkDocs
+        run: pip install -r docs/requirements.txt
+      - name: mkdocs build --strict
+        run: mkdocs build --strict
+
   # The only required check. "if: always()" matters: a skipped job counts as
   # passed for a required check, so this job must run and fail explicitly when
   # a dependency failed or was cancelled.
   validate:
     name: validate
     if: always()
-    needs: [terraform, yamllint, ansible, kubernetes]
+    needs: [terraform, yamllint, ansible, kubernetes, docs]
     runs-on: ubuntu-24.04
     steps:
       - name: Check job results
