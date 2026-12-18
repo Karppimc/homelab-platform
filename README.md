@@ -206,6 +206,8 @@ The whole environment can be torn down and rebuilt from scratch with `terraform 
 
 ## Onboarding a workload
 
+The full path, from the template to a release, a rollback and removal, tested end to end, is on the site's [New project](docs/new-project.md) page. The reference below explains the two files.
+
 A workload gets a landing zone: a namespace that arrives with its guardrails. Onboarding is two small files in a pull request.
 
 **1. Describe the workload** in `platform/workloads/<name>.yaml`:
