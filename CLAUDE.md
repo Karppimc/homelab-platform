@@ -30,6 +30,7 @@ A portfolio **Internal Developer Platform** built on repurposed hardware, demons
 - Upgrade both nodes together (one at a time) so they run the same Proxmox version
 - `pve2`'s Intel I219-LM (e1000e) has TSO/GSO/GRO off (`post-up /sbin/ethtool -K nic0 tso off gso off gro off` on `nic0` in `/etc/network/interfaces`) against the driver's "Detected Hardware Unit Hang", which would drop the node out of the cluster
 - Changing a member's IP after it has joined means editing `corosync.conf` and certificates by hand: pick the address before joining. If a join fails with `hostname verification failed`, the target's web certificate lacks its IP: `pvecm updatecerts --force` there
+- **The hosts never sleep.** On 2026-12-15 a sleep keypress (`systemd-logind: Suspend key pressed short`) suspended `pve2` for three days: `k3s-worker-2`, Prometheus and the PBS VM were down, and nothing alerted because Prometheus went down with the node (#140). The role `proxmox_host` masks `sleep`, `suspend`, `hibernate` and `hybrid-sleep` and installs `/etc/systemd/logind.conf.d/proxmox-host.conf` (suspend and hibernate keys and the lid switch ignored; it replaced a hand-made `lid.conf` on the laptop `pve`). `systemctl suspend` is refused and logind reports `CanSuspend=no`; the power key still shuts a host down cleanly
 - Proxmox alerts (`platform/alerts/proxmox.yaml`): `ProxmoxClusterNotQuorate` and `ProxmoxNodeDown` (critical), `ProxmoxQDeviceDown`, `ProxmoxGuestNotRunning` (onboot=1 but stopped for 10 minutes, so an offline migration longer than that fires it), `ProxmoxK3sVMNotBackedUp` (VMs tagged `k3s` outside every backup job) and `ProxmoxExporterDown`
 
 ### Adding a Proxmox node
@@ -114,7 +115,7 @@ ansible/                   Ansible: k3s installation, Argo CD bootstrap
                            vault-backed ones on every run, e.g. alertmanager-discord)
   playbooks/argocd.yml     (runs on localhost via kubeconfig; Helm install only on a fresh cluster)
   playbooks/proxmox.yml    the Proxmox hosts (group proxmox, as root): package repositories, NIC offload fix,
-                           QDevice client; role roles/proxmox_host, per-host settings in inventory/host_vars/
+                           QDevice client, no sleep; role roles/proxmox_host, per-host settings in inventory/host_vars/
 platform/                  GitOps: everything here is deployed by Argo CD from GitHub main
   bootstrap/root.yaml      root Application, applied by the argocd playbook
   apps/                    one Application per component (argocd.yaml = self-management)

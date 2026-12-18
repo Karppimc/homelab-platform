@@ -10,6 +10,11 @@ proxmox_host_ceph_release: squid
 # host in host_vars: only NICs with the e1000e "Detected Hardware Unit Hang" bug
 proxmox_host_offload_off_nics: []
 
+# Keep the host from ever suspending or hibernating: mask the sleep targets and
+# make logind ignore the suspend and hibernate keys and the lid switch. A sleep
+# keypress suspended pve2 for three days in December 2026 (#139)
+proxmox_host_prevent_sleep: true
+
 # Install the corosync QDevice client. Needed while the cluster has an even
 # number of nodes and a QDevice gives the extra vote
 proxmox_host_qdevice_client: true
