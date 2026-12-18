@@ -44,3 +44,12 @@ One record per decision that shaped this repo: the context, the options consider
 | 0038 | [The control plane is tainted](0038-the-control-plane-is-tainted.md) | Accepted | 2026-10-28 |
 | 0039 | [Prometheus discovers ServiceMonitors in every namespace](0039-prometheus-discovers-servicemonitors-in-every-namespace.md) | Accepted | 2026-10-25 |
 | 0040 | [Secrets are created in the cluster, never committed](0040-secrets-are-created-in-the-cluster-never-committed.md) | Accepted | 2026-10-25 |
+| 0041 | [Metrics use kube-prometheus-stack](0041-metrics-use-kube-prometheus-stack.md) | Accepted | 2026-10-25 |
+| 0042 | [Loki runs in single-binary mode on the filesystem](0042-loki-runs-in-single-binary-mode-on-the-filesystem.md) | Accepted | 2026-10-25 |
+| 0043 | [Logs carry few, stable labels](0043-logs-carry-few-stable-labels.md) | Accepted | 2026-10-25 |
+| 0044 | [Ingress certificates come from a local CA](0044-ingress-certificates-come-from-a-local-ca.md) | Accepted | 2026-11-16 |
+| 0045 | [Alerts go to one Discord channel](0045-alerts-go-to-one-discord-channel.md) | Accepted | 2026-11-15 |
+| 0046 | [Proxmox Backup Server backs up the VMs](0046-proxmox-backup-server-backs-up-the-vms.md) | Accepted | 2026-12-05 |
+| 0047 | [Recovery is planned with a recovery matrix](0047-recovery-is-planned-with-a-recovery-matrix.md) | Accepted | 2026-12-06 |
+| 0048 | [The backup client cannot delete backups](0048-the-backup-client-cannot-delete-backups.md) | Accepted | 2026-12-05 |
+| 0049 | [The backup disk is a virtual disk on the HDD](0049-the-backup-disk-is-a-virtual-disk-on-the-hdd.md) | Accepted | 2026-12-05 |
