@@ -22,3 +22,15 @@ One record per decision that shaped this repo: the context, the options consider
 | 0016 | [The k3s VMs use the CPU model x86-64-v3](0016-the-k3s-vms-use-the-cpu-model-x86-64-v3.md) | Accepted | 2026-12-06 |
 | 0017 | [An apply never reboots a node](0017-an-apply-never-reboots-a-node.md) | Accepted | 2026-12-06 |
 | 0018 | [Internal names use home.arpa](0018-internal-names-use-home-arpa.md) | Accepted | 2026-10-19 |
+| 0019 | [Ansible bootstraps Argo CD once, then Argo CD manages itself](0019-ansible-bootstraps-argo-cd-once-then-argo-cd-manages-itself.md) | Accepted | 2026-10-24 |
+| 0020 | [One root Application deploys every platform component](0020-one-root-application-deploys-every-platform-component.md) | Accepted | 2026-10-24 |
+| 0021 | [Argo CD runs as a lean install](0021-argo-cd-runs-as-a-lean-install.md) | Accepted | 2026-10-24 |
+| 0022 | [New policies run in Audit before they deny](0022-new-policies-run-in-audit-before-they-deny.md) | Accepted | 2026-10-28 |
+| 0023 | [Policies are tested like code](0023-policies-are-tested-like-code.md) | Accepted | 2026-11-13 |
+| 0024 | [Charts are checked against the policies before they merge](0024-charts-are-checked-against-the-policies-before-they-merge.md) | Accepted | 2026-11-15 |
+| 0025 | [One CI check gates the main branch](0025-one-ci-check-gates-the-main-branch.md) | Accepted | 2026-11-13 |
+| 0026 | [The main branch is protected for everyone](0026-the-main-branch-is-protected-for-everyone.md) | Accepted | 2026-11-13 |
+| 0027 | [Workloads must carry the standard labels](0027-workloads-must-carry-the-standard-labels.md) | Accepted | 2026-11-15 |
+| 0028 | [Policy exceptions are narrow and live in one namespace](0028-policy-exceptions-are-narrow-and-live-in-one-namespace.md) | Accepted | 2026-10-28 |
+| 0029 | [Admission fails closed](0029-admission-fails-closed.md) | Accepted | 2026-10-28 |
+| 0030 | [Policies are CEL ValidatingPolicies](0030-policies-are-cel-validatingpolicies.md) | Accepted | 2026-10-28 |
