@@ -44,6 +44,7 @@ markdown_extensions:
 
 nav:
   - Start here: index.md
+  - Platform charter: charter.md
   - New engineer: new-engineer.md
   - New project: new-project.md
   - Golden path: golden-path.md
