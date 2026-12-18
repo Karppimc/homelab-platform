@@ -362,57 +362,74 @@ Security is treated as a platform feature, not an afterthought.
 
 ## Design decisions
 
-| Decision | Reasoning |
-|---|---|
-| [Proxmox instead of bare-metal k3s](docs/adr/0004-proxmox-ve-hosts-the-platform-not-bare-metal-k3s.md) | Terraform can provision real infrastructure, and the cluster can be destroyed and rebuilt in minutes |
-| [Cloud images instead of ISO installs](docs/adr/0005-vms-boot-from-cloud-images-configured-by-cloud-init.md) | No manual installation steps; configuration happens at boot through cloud-init |
-| [ext4 + LVM-thin instead of ZFS](docs/adr/0006-proxmox-storage-is-ext4-with-lvm-thin-not-zfs.md) | ZFS write amplification is a poor fit for a consumer QLC SSD |
-| [k3s instead of kubeadm](docs/adr/0007-k3s-is-the-kubernetes-distribution.md) | CNCF-conformant Kubernetes with a fraction of the control-plane overhead; on 16 GB of RAM the savings go to observability and platform workloads instead |
-| Terraform for VMs, Ansible for node configuration ([0001](docs/adr/0001-terraform-provisions-the-proxmox-vms.md), [0002](docs/adr/0002-ansible-installs-k3s-and-bootstraps-the-cluster.md)) | Each tool does what it is best at: Terraform manages infrastructure lifecycle and state, Ansible handles idempotent OS and software configuration |
-| [The Proxmox hosts are configured by Ansible too](docs/adr/0008-ansible-configures-the-proxmox-hosts-too.md) | What is not in the cluster's shared `/etc/pve` (package repositories, a NIC workaround, the QDevice client) lives in a role, so a rebuilt or new node gets the same setup in one run. It was written against the hosts as they were set up by hand and proven with `--check --diff` showing no change. Ansible logs in as root, as Proxmox itself does, with a dedicated key held in the cluster-wide `authorized_keys`: one line to add a node, one line to revoke. Creating and joining the cluster stay manual: they happen once and cannot be repeated safely |
-| [Argo CD bootstrapped by Ansible](docs/adr/0019-ansible-bootstraps-argo-cd-once-then-argo-cd-manages-itself.md) | Argo CD cannot install itself, so Ansible does the first Helm install; after that Argo CD manages platform components from Git |
-| [App-of-apps](docs/adr/0020-one-root-application-deploys-every-platform-component.md) | A single root Application watches `platform/apps/`; adding a component is a Git commit, not a manual `kubectl apply` |
-| kube-prometheus-stack over lighter alternatives | The de facto standard for Kubernetes metrics, with ready-made dashboards and alerts; the cluster has room for it, unlike in later phases |
-| Loki in single-binary mode on the filesystem | One pod, no object storage or memcached caches; the scalable modes cost more memory than the whole log volume justifies here |
-| Few, stable log labels | Alloy attaches only namespace, pod, container, node and app; anything high-cardinality stays in the log line to keep Loki's index small |
-| A local CA instead of self-signed certificates | cert-manager signs every Ingress certificate with one CA that lives outside the cluster and outside Git, so it survives a rebuild and is trusted once per device. It is name-constrained to `home.arpa`, which limits what a leaked key could be used for. Let's Encrypt is not an option: `home.arpa` is not a public domain |
-| Alerts must reach a person | Alertmanager routes everything above info level to one Discord channel; an alert nobody receives is not monitoring. One channel on purpose: with one person on call, routing by team would only add places to forget to look. The webhook URL comes from Ansible Vault through a mounted Secret, not from Git |
-| [Audit before Enforce](docs/adr/0022-new-policies-run-in-audit-before-they-deny.md) | Policies first ran in Audit/Warn mode; every finding was fixed or given an exception before switching to Deny, so enforcement broke nothing. Helm hook Jobs were checked separately because background scans never see them |
-| [Policies are tested like code](docs/adr/0023-policies-are-tested-like-code.md) | Every policy has good, bad and edge-case pods under `tests/policies/`, run with `kyverno test` in CI using the same Kyverno version as the cluster; a policy change that would let a bad pod through, or widen an exception, fails the pull request |
-| [Charts are checked against the policies before they are merged](docs/adr/0024-charts-are-checked-against-the-policies-before-they-merge.md) | CI renders every chart with the version and values from its Argo CD Application and applies the Kyverno policies to the workloads, Helm hook Jobs included. Policies that deny fail the pull request; policies still in Audit are printed as warnings. Background scans never see hook Jobs, and a rejected hook blocks the whole sync, so a chart upgrade that breaks a policy has to fail the pull request, not the cluster |
-| [One required CI check](docs/adr/0025-one-ci-check-gates-the-main-branch.md) | The `validate` workflow runs Terraform, Ansible, YAML and Kubernetes checks as separate jobs, and a final `validate` job passes only if all of them did; branch protection requires that single name, so jobs can change without touching the ruleset. No job needs credentials or network access to the homelab |
-| [Protected `main`, no bypass](docs/adr/0026-the-main-branch-is-protected-for-everyone.md) | Argo CD deploys whatever lands on `main`, so a commit there is a deployment. A ruleset allows changes only through a pull request with a green `validate` check, squash-merged; nobody can push directly or force push, the owner included, so the cluster only ever runs validated commits |
-| [Standard labels as a policy, audited first](docs/adr/0027-workloads-must-carry-the-standard-labels.md) | `require-standard-labels` requires `app.kubernetes.io/name`, `part-of` and `managed-by` on Deployments, StatefulSets, DaemonSets, Jobs, CronJobs (including their pod templates) and Pods. It ran in Audit first: most third-party charts label the controller but not the pods, so the findings were fixed through chart values, or given a narrow exception where the chart offers none, before it was switched to Deny. Jobs are matched themselves because a Job whose pods are rejected is created fine and then never completes, which would block an Argo CD sync without an error |
-| [A namespace baseline as the landing zone](docs/adr/0031-a-namespace-baseline-is-the-landing-zone-of-a-workload.md) | A workload is one small file (name, owner, quota size, source repositories); an ApplicationSet deploys a local Helm chart with it: namespace, ResourceQuota, LimitRange, default-deny NetworkPolicies and an Argo CD AppProject limited to that namespace. A Helm chart rather than Kustomize, because name and quota size are parameters, not patches. Removing the file never deletes the namespace |
-| [Metrics and health endpoints stay private](docs/adr/0032-metrics-and-health-endpoints-stay-off-the-ingress.md) | A plain Ingress cannot exclude paths, so the chart adds a second Ingress for exactly those paths with a high router priority and a Traefik Middleware that answers 403. Chosen over a separate admin port in every service: it fixes every service in one chart, without changing the service contract, at the price of depending on Traefik |
-| [Services are published over HTTPS only](docs/adr/0033-services-are-published-over-https-only.md) | An Ingress from the service chart is attached to Traefik's `websecure` entry point and always gets a certificate, so a service on the paved road cannot be published unencrypted by accident |
-| [A platform-owned service chart](docs/adr/0034-the-platform-owns-the-service-chart.md) | Services supply a values file; the platform's chart renders the Deployment, Service and ServiceMonitor with the labels, security context, probes and metrics the policies ask for. A policy change is then fixed in one chart instead of in every service's copy of a template, and CI proves the chart passes every policy without an exception |
-| [Template and services in their own repositories](docs/adr/0035-the-template-and-each-service-live-in-their-own-repositories.md) | The template is a GitHub template repository and each service is its own repository with its own CI, as a team's service would be; this repository holds only what the platform owns (the baseline, the chart, the policies) plus two small files per workload |
-| [Image tag is the commit SHA; a release is a pull request](docs/adr/0036-an-image-tag-is-the-commit-sha-and-a-release-is-a-pull-reque.md) | CI pushes one image per commit on `main` and never overwrites a tag. Deploying is a reviewed change of `image.tag` in the service's repository, which Argo CD picks up; rollback is a revert |
-| [No CPU limits in the baseline](docs/adr/0037-the-baseline-sets-no-cpu-limits.md) | The quota counts CPU requests but not CPU limits, and the LimitRange sets no default CPU limit: a CPU limit throttles a container that has idle cores next to it, while a memory limit protects the node |
-| [Narrow, centralised policy exceptions](docs/adr/0028-policy-exceptions-are-narrow-and-live-in-one-namespace.md) | Exceptions target one policy and one workload (Alloy must run as root to read node log files; the third-party podinfo chart cannot set the standard labels) and are honoured only in the `kyverno` namespace, so teams cannot exempt themselves |
-| [Fail-closed admission](docs/adr/0029-admission-fails-closed.md) | `failurePolicy: Fail`: if Kyverno is down, matching resources are rejected rather than admitted unchecked; `kube-system` and `kyverno` are excluded so the cluster can always recover |
-| [CEL ValidatingPolicy over ClusterPolicy](docs/adr/0030-policies-are-cel-validatingpolicies.md) | Kyverno 1.19 deprecates ClusterPolicy; CEL is also what Kubernetes' built-in ValidatingAdmissionPolicy uses |
-| [Tainted control plane](docs/adr/0038-the-control-plane-is-tainted.md) | k3s schedules workloads on its server by default; with 4 GB and a CRD-heavy API server that risks taking down cluster management, so only system components and node agents may run there |
-| [Cluster-wide ServiceMonitor discovery](docs/adr/0039-prometheus-discovers-servicemonitors-in-every-namespace.md) | Prometheus picks up monitors from any namespace, so a service opts into monitoring by shipping a ServiceMonitor, with no change to the monitoring stack |
-| [Generated secrets instead of committed ones](docs/adr/0040-secrets-are-created-in-the-cluster-never-committed.md) | The repo is public; Ansible creates credentials once in the cluster until Sealed Secrets or SOPS is introduced |
-| [Lean Argo CD install](docs/adr/0021-argo-cd-runs-as-a-lean-install.md) | Dex and notifications disabled, single replicas and memory limits on every component; HA brings nothing on a single physical host |
-| [Pinned versions everywhere](docs/adr/0009-every-version-is-pinned.md) | Providers, k3s and (later) charts and images are pinned, so a rebuild produces the same platform as last time |
-| [Separate production host](docs/adr/0010-production-stays-on-a-separate-host.md) | A broken experiment should never take down a live site |
-| [Two Proxmox nodes plus a QDevice, not three nodes](docs/adr/0011-two-proxmox-nodes-and-a-qdevice-form-the-cluster.md) | Two nodes alone have no majority: losing either one leaves the other read-only, unable to start or change VMs. A QDevice on the existing Raspberry Pi gives the third vote for a few megabytes of RAM, where a third node would cost hardware and power. The Pi only votes: it holds no VMs and no cluster configuration |
-| [The QDevice is installed by hand](docs/adr/0012-the-qdevice-is-installed-by-hand.md) | The Pi is production and stays outside this repository's automation. Its whole footprint is one Debian package; the root SSH access that `pvecm qdevice setup` needs is granted with a key limited to one source IP and removed right after |
-| [Tie-breaker favours the node with the VMs](docs/adr/0013-the-tie-breaker-favours-the-node-with-the-vms.md) | With the `ffsplit` algorithm and the lowest-node-ID tie-breaker, a split between the two nodes leaves `pve`, which runs the k3s VMs, with quorum |
-| Proxmox Backup Server for VM backups | Backups are incremental and deduplicated, so a nightly run of every VM adds only the changed chunks to a slow USB disk, where plain `vzdump` files to an NFS share would copy every disk in full each night. Integrity is checked on a schedule (verify), and old backups are pruned by the server. It runs as its own VM so the hypervisors stay hypervisors, and a restore was tested before the setup counted as done |
-| A recovery matrix instead of more backup jobs | PBS already captures the k3s datastore inside the control plane VM, so datastore snapshots through Ansible would only duplicate it. What a recovery really missed was the state outside the cluster: the vault password, the CA key and the Terraform state lived on one workstation. `docs/recovery.md` lists every piece of state with its backup and restore, and the control plane restore was tested before it counted |
-| The backup client cannot delete backups | Proxmox reaches PBS with a token that may only back up and restore (`DatastoreBackup`); pruning runs on the server. A compromised node can add backups but cannot remove the old ones |
-| The backup disk is a virtual disk, not a passthrough | Passing a host disk to a VM needs root, which the Terraform token is not. LVM storage on the HDD with one large virtual disk keeps the whole VM in code and gives PBS the same disk |
-| [Segmentation offloads off on the M920q's NIC](docs/adr/0014-segmentation-offloads-are-off-on-the-i219-lm-nic.md) | The Intel I219-LM's e1000e driver is known to hang under load with TSO/GSO enabled; a hung NIC drops the node out of the cluster, while doing the work in software costs little CPU at 1 Gbit/s |
-| [A VM's node is one value; moving it is a migration](docs/adr/0015-a-vm-s-proxmox-node-is-one-value-and-moving-it-migrates-the.md) | Each VM in `k3s_nodes` names its Proxmox node, and the module sets `migrate = true`: a change moves the VM with its disk instead of the provider's default of destroying and re-creating it, which would lose a worker's local volumes. The template stays on one node; VMs for the other are cloned there and migrated, because local storage cannot be cloned across nodes |
-| [A common CPU model instead of `host`](docs/adr/0016-the-k3s-vms-use-the-cpu-model-x86-64-v3.md) | `host` passes each machine's own CPU to the VM, so a running VM cannot move between the 2014 laptop and the 2018 mini PC. `x86-64-v3` is the newest model both support: the VMs keep AVX2 and FMA and live-migrate between the nodes with a pause of tens of milliseconds |
-| [An apply never reboots a node](docs/adr/0017-an-apply-never-reboots-a-node.md) | The provider may reboot a VM to apply a change; one CPU change on every node would then restart the whole k3s cluster at once. Terraform only stores such changes as pending in Proxmox, and they are rolled out one drained node at a time |
-| [`.home.arpa` for internal names](docs/adr/0018-internal-names-use-home-arpa.md) | Reserved for home networks (RFC 8375), so it never collides with a real domain |
+Every significant decision is an architecture decision record in [`docs/adr/`](docs/adr/README.md): the context, the options that were really considered, the decision and its consequences. A new decision gets its record in the pull request that makes it; a changed one gets a new record that supersedes the old.
 
-The reasoning behind each decision, with the options considered and the consequences, is moving into architecture decision records in [`docs/adr/`](docs/adr/README.md).
+**Infrastructure and Proxmox**
+
+- [0001. Terraform provisions the Proxmox VMs](docs/adr/0001-terraform-provisions-the-proxmox-vms.md)
+- [0002. Ansible installs k3s and bootstraps the cluster](docs/adr/0002-ansible-installs-k3s-and-bootstraps-the-cluster.md)
+- [0004. Proxmox VE hosts the platform, not bare-metal k3s](docs/adr/0004-proxmox-ve-hosts-the-platform-not-bare-metal-k3s.md)
+- [0005. VMs boot from cloud images configured by cloud-init](docs/adr/0005-vms-boot-from-cloud-images-configured-by-cloud-init.md)
+- [0006. Proxmox storage is ext4 with LVM-thin, not ZFS](docs/adr/0006-proxmox-storage-is-ext4-with-lvm-thin-not-zfs.md)
+- [0007. k3s is the Kubernetes distribution](docs/adr/0007-k3s-is-the-kubernetes-distribution.md)
+- [0008. Ansible configures the Proxmox hosts too](docs/adr/0008-ansible-configures-the-proxmox-hosts-too.md)
+- [0009. Every version is pinned](docs/adr/0009-every-version-is-pinned.md)
+- [0010. Production stays on a separate host](docs/adr/0010-production-stays-on-a-separate-host.md)
+- [0011. Two Proxmox nodes and a QDevice form the cluster](docs/adr/0011-two-proxmox-nodes-and-a-qdevice-form-the-cluster.md)
+- [0012. The QDevice is installed by hand](docs/adr/0012-the-qdevice-is-installed-by-hand.md)
+- [0013. The tie-breaker favours the node with the VMs](docs/adr/0013-the-tie-breaker-favours-the-node-with-the-vms.md)
+- [0014. Segmentation offloads are off on the I219-LM NIC](docs/adr/0014-segmentation-offloads-are-off-on-the-i219-lm-nic.md)
+- [0015. A VM's Proxmox node is one value and moving it migrates the VM](docs/adr/0015-a-vm-s-proxmox-node-is-one-value-and-moving-it-migrates-the.md)
+- [0016. The k3s VMs use the CPU model x86-64-v3](docs/adr/0016-the-k3s-vms-use-the-cpu-model-x86-64-v3.md)
+- [0017. An apply never reboots a node](docs/adr/0017-an-apply-never-reboots-a-node.md)
+- [0018. Internal names use home.arpa](docs/adr/0018-internal-names-use-home-arpa.md)
+
+**GitOps, CI and policy**
+
+- [0019. Ansible bootstraps Argo CD once, then Argo CD manages itself](docs/adr/0019-ansible-bootstraps-argo-cd-once-then-argo-cd-manages-itself.md)
+- [0020. One root Application deploys every platform component](docs/adr/0020-one-root-application-deploys-every-platform-component.md)
+- [0021. Argo CD runs as a lean install](docs/adr/0021-argo-cd-runs-as-a-lean-install.md)
+- [0022. New policies run in Audit before they deny](docs/adr/0022-new-policies-run-in-audit-before-they-deny.md)
+- [0023. Policies are tested like code](docs/adr/0023-policies-are-tested-like-code.md)
+- [0024. Charts are checked against the policies before they merge](docs/adr/0024-charts-are-checked-against-the-policies-before-they-merge.md)
+- [0025. One CI check gates the main branch](docs/adr/0025-one-ci-check-gates-the-main-branch.md)
+- [0026. The main branch is protected for everyone](docs/adr/0026-the-main-branch-is-protected-for-everyone.md)
+- [0027. Workloads must carry the standard labels](docs/adr/0027-workloads-must-carry-the-standard-labels.md)
+- [0028. Policy exceptions are narrow and live in one namespace](docs/adr/0028-policy-exceptions-are-narrow-and-live-in-one-namespace.md)
+- [0029. Admission fails closed](docs/adr/0029-admission-fails-closed.md)
+- [0030. Policies are CEL ValidatingPolicies](docs/adr/0030-policies-are-cel-validatingpolicies.md)
+
+**What the platform offers to teams**
+
+- [0031. A namespace baseline is the landing zone of a workload](docs/adr/0031-a-namespace-baseline-is-the-landing-zone-of-a-workload.md)
+- [0032. Metrics and health endpoints stay off the Ingress](docs/adr/0032-metrics-and-health-endpoints-stay-off-the-ingress.md)
+- [0033. Services are published over HTTPS only](docs/adr/0033-services-are-published-over-https-only.md)
+- [0034. The platform owns the service chart](docs/adr/0034-the-platform-owns-the-service-chart.md)
+- [0035. The template and each service live in their own repositories](docs/adr/0035-the-template-and-each-service-live-in-their-own-repositories.md)
+- [0036. An image tag is the commit SHA and a release is a pull request](docs/adr/0036-an-image-tag-is-the-commit-sha-and-a-release-is-a-pull-reque.md)
+- [0037. The baseline sets no CPU limits](docs/adr/0037-the-baseline-sets-no-cpu-limits.md)
+- [0038. The control plane is tainted](docs/adr/0038-the-control-plane-is-tainted.md)
+- [0039. Prometheus discovers ServiceMonitors in every namespace](docs/adr/0039-prometheus-discovers-servicemonitors-in-every-namespace.md)
+- [0040. Secrets are created in the cluster, never committed](docs/adr/0040-secrets-are-created-in-the-cluster-never-committed.md)
+
+**Observability and alerting**
+
+- [0041. Metrics use kube-prometheus-stack](docs/adr/0041-metrics-use-kube-prometheus-stack.md)
+- [0042. Loki runs in single-binary mode on the filesystem](docs/adr/0042-loki-runs-in-single-binary-mode-on-the-filesystem.md)
+- [0043. Logs carry few, stable labels](docs/adr/0043-logs-carry-few-stable-labels.md)
+- [0044. Ingress certificates come from a local CA](docs/adr/0044-ingress-certificates-come-from-a-local-ca.md)
+- [0045. Alerts go to one Discord channel](docs/adr/0045-alerts-go-to-one-discord-channel.md)
+
+**Backups and recovery**
+
+- [0046. Proxmox Backup Server backs up the VMs](docs/adr/0046-proxmox-backup-server-backs-up-the-vms.md)
+- [0047. Recovery is planned with a recovery matrix](docs/adr/0047-recovery-is-planned-with-a-recovery-matrix.md)
+- [0048. The backup client cannot delete backups](docs/adr/0048-the-backup-client-cannot-delete-backups.md)
+- [0049. The backup disk is a virtual disk on the HDD](docs/adr/0049-the-backup-disk-is-a-virtual-disk-on-the-hdd.md)
+
+**Repository**
+
+- [0003. The repository layout is kept as it grew](docs/adr/0003-the-repository-layout-is-kept-as-it-grew.md)
 
 ## Roadmap
 
