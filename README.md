@@ -412,7 +412,7 @@ Security is treated as a platform feature, not an afterthought.
 | An apply never reboots a node | The provider may reboot a VM to apply a change; one CPU change on every node would then restart the whole k3s cluster at once. Terraform only stores such changes as pending in Proxmox, and they are rolled out one drained node at a time |
 | `.home.arpa` for internal names | Reserved for home networks (RFC 8375), so it never collides with a real domain |
 
-Detailed Architecture Decision Records will live in `docs/adr/`.
+The reasoning behind each decision, with the options considered and the consequences, is moving into architecture decision records in [`docs/adr/`](docs/adr/README.md).
 
 ## Roadmap
 
