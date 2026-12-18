@@ -34,3 +34,13 @@ One record per decision that shaped this repo: the context, the options consider
 | 0028 | [Policy exceptions are narrow and live in one namespace](0028-policy-exceptions-are-narrow-and-live-in-one-namespace.md) | Accepted | 2026-10-28 |
 | 0029 | [Admission fails closed](0029-admission-fails-closed.md) | Accepted | 2026-10-28 |
 | 0030 | [Policies are CEL ValidatingPolicies](0030-policies-are-cel-validatingpolicies.md) | Accepted | 2026-10-28 |
+| 0031 | [A namespace baseline is the landing zone of a workload](0031-a-namespace-baseline-is-the-landing-zone-of-a-workload.md) | Accepted | 2026-11-15 |
+| 0032 | [Metrics and health endpoints stay off the Ingress](0032-metrics-and-health-endpoints-stay-off-the-ingress.md) | Accepted | 2026-11-17 |
+| 0033 | [Services are published over HTTPS only](0033-services-are-published-over-https-only.md) | Accepted | 2026-11-17 |
+| 0034 | [The platform owns the service chart](0034-the-platform-owns-the-service-chart.md) | Accepted | 2026-11-15 |
+| 0035 | [The template and each service live in their own repositories](0035-the-template-and-each-service-live-in-their-own-repositories.md) | Accepted | 2026-11-15 |
+| 0036 | [An image tag is the commit SHA and a release is a pull request](0036-an-image-tag-is-the-commit-sha-and-a-release-is-a-pull-reque.md) | Accepted | 2026-11-15 |
+| 0037 | [The baseline sets no CPU limits](0037-the-baseline-sets-no-cpu-limits.md) | Accepted | 2026-11-15 |
+| 0038 | [The control plane is tainted](0038-the-control-plane-is-tainted.md) | Accepted | 2026-10-28 |
+| 0039 | [Prometheus discovers ServiceMonitors in every namespace](0039-prometheus-discovers-servicemonitors-in-every-namespace.md) | Accepted | 2026-10-25 |
+| 0040 | [Secrets are created in the cluster, never committed](0040-secrets-are-created-in-the-cluster-never-committed.md) | Accepted | 2026-10-25 |
