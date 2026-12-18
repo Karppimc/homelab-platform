@@ -156,6 +156,7 @@ scripts/                   check-chart-policies.py: renders the charts in platfo
                            templates rendered for tests/alertmanager/ (compared with the expected files)
                            check-service-chart.sh: renders the service chart with tests/service-chart/values.yaml, then
                            kubeconform, schema negatives and the Kyverno policies
+docs/adr/                  architecture decision records, one file per decision; README.md is the index (adr.sh keeps it in step)
 docs/recovery.md           recovery matrix (what is backed up where) and runbooks: control plane lost, Proxmox node
                            lost, workstation lost
 .yamllint                  yamllint config for the whole repo
@@ -251,7 +252,7 @@ Full rebuild: `terraform destroy` → `terraform apply` → `ansible-playbook pl
 - **Pin versions** (providers, k3s, charts, images). No `latest`.
 - **Idempotency:** playbooks must be safe to re-run (`creates:`, proper modules over raw shell where possible)
 - **Least privilege** for every service account and token
-- Every non-obvious design choice gets a short rationale in the README "Design decisions" table (ADRs planned in `docs/adr/`)
+- **Decisions get a record:** a choice between real alternatives gets an ADR in `docs/adr/`, written with `/golden-path:write-adr` in the PR that makes the decision (`docs/adr/README.md` is the index; a changed decision gets a new record that supersedes the old one). The README "Design decisions" table is being moved into records (#18)
 - **Every workload must pass the Kyverno policies:** memory request + limit on every container (including init and Helm hook containers), pinned image tag, `runAsNonRoot: true` with a numeric `runAsUser` when the image sets `USER` by name. Before adding a chart, bumping a chart version or changing a policy, run `scripts/check-chart-policies.py` (CI runs it too): it renders every chart and checks all workloads, **including Helm hook Jobs**: background scans never see hooks, and a rejected hook blocks the whole sync (for Argo CD itself, that means break glass)
 - **New workloads go through the namespace baseline:** add `platform/workloads/<name>.yaml` (file name = `name`) and an Application with `project: <name>`; do not use `CreateNamespace=true` or the `default` project for workloads. The baseline denies egress out of the namespace except DNS: a workload that calls something outside adds its own NetworkPolicy. Removing a workload file does not delete its namespace (`preserveResourcesOnDeletion`, `Prune=false` on the Namespace)
 - **Services use the platform chart:** a service's Application takes `platform/service-chart` from this repo and `deploy/values.yaml` from the service's repo (`$values` ref); both repos go in the workload's `sourceRepos`. Change the chart, not the service, when a policy changes; `scripts/check-service-chart.sh` must pass without exceptions
