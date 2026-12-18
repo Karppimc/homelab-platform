@@ -174,13 +174,7 @@ Argo CD reads `platform/` from GitHub `main`, not from the workstation: **change
 
 ## Workstation setup
 
-All work happens in **WSL (Debian)**, not on the Windows filesystem. Ansible refuses `ansible.cfg` from world-writable `/mnt/c` paths, and SSH rejects keys there.
-
-- Repo: `~/homelab-platform`
-- Tools: Terraform, Ansible (via pipx, with `kubernetes==37.0.1` injected for `kubernetes.core.k8s`), kubectl, Helm v3.22.0 (`~/.local/bin`, SHA256-verified)
-- Lint and test tools, same versions as CI (`.github/workflows/validate.yml`): ansible-lint 26.10.1 (pipx, with `ansible-core==2.19.14` pinned in its venv), yamllint 1.38.0 (pipx), Kyverno CLI v1.19.1 and kubeconform v0.8.0 (`~/.local/bin`, SHA256-verified). `scripts/check-alertmanager.py` needs `amtool` 0.34.1 (Alertmanager release tarball; equal to the cluster's Alertmanager). `scripts/check-alert-rules.py` needs `promtool` 3.15.0 (from the Prometheus release tarball; keep it equal to the cluster's Prometheus). `scripts/check-chart-policies.py` also needs Helm and PyYAML (CI pins PyYAML 6.0.3)
-- `KUBECONFIG=~/.kube/homelab.yaml` (fetched by the k3s playbook, exported in `~/.bashrc`). Without it kubectl falls back to `~/.kube/config`, which points at an old Docker Desktop cluster
-- SSH key loaded via `keychain`
+All work happens in **WSL (Debian)** in `~/homelab-platform`, not on the Windows filesystem. The tools, their versions, access and the first-PR path are on the site's [New engineer](docs/new-engineer.md) page; `install-ci-tools.sh` from the golden-path plugin installs the CI tool versions from `validate.yml`. `KUBECONFIG=~/.kube/homelab.yaml` must be set (exported in `~/.bashrc`), otherwise kubectl uses `~/.kube/config`. SSH keys are loaded with `keychain`.
 
 ## Common commands
 

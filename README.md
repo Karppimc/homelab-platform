@@ -190,19 +190,7 @@ Grafana is published the same way at `https://grafana.home.arpa`.
 
 The Ingresses get their certificates from cert-manager, signed by the platform's own CA. `bootstrap-secrets.yml` creates the CA once on the workstation (`~/.homelab-ca/`, outside the repository) and writes it into the cluster, so a rebuilt cluster keeps the same CA. The CA is name-constrained to `home.arpa`: a device that trusts it accepts its certificates for platform names only.
 
-Trust the CA once per device. On Windows, from WSL:
-
-```bash
-cp ~/.homelab-ca/ca.crt /mnt/c/Users/<you>/Downloads/homelab-ca.crt
-```
-
-and then in PowerShell (current user's store, no administrator rights needed):
-
-```powershell
-certutil -user -addstore Root "$env:USERPROFILE\Downloads\homelab-ca.crt"
-```
-
-Chrome and Edge use the Windows store; Firefox has its own. A new Ingress gets a certificate with one annotation and a secret name:
+Trust the CA once per device: the steps are on the site's [Platform services](docs/platform-services.md#tls) page. A new Ingress gets a certificate with one annotation and a secret name:
 
 ```yaml
 metadata:
