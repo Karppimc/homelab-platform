@@ -13,6 +13,7 @@ Homelab Platform is a self-hosted **internal developer platform** on repurposed 
 
 ## How this site is organised
 
+- **Platform charter**: what the platform provides and what a workload team owns
 - **New engineer** and **New project**: step-by-step paths onto the platform
 - **Golden path** and **Platform services**: how work is done here and what the platform gives a workload
 - **Runbooks**: procedures for when something breaks

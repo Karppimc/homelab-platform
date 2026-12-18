@@ -11,6 +11,11 @@ The goal is not just to run Kubernetes, but to build a platform where a develope
 
 **Documentation site:** [karppimc.github.io/homelab-platform](https://karppimc.github.io/homelab-platform/) (onboarding, runbooks, decision records).
 
+
+## Platform charter
+
+The platform team owns the platform, not the workloads: a team brings its code and gets an environment, guardrails and tooling without manual work from the platform team ("you build it, you run it"). The [charter](docs/charter.md) lists what the platform provides, what a workload team owns, and how a workload comes onto the platform; the podinfo demo and reference-service are workloads on the platform, not part of it.
+
 ## Architecture
 
 ```mermaid
