@@ -53,9 +53,12 @@ grep -q '^kind: Ingress$' "${with_ingress}" || {
   exit 1
 }
 # The platform's endpoints must not be published: a Middleware that refuses every
-# request, and an Ingress that sends exactly those paths through it
-if ! grep -q '^kind: Middleware$' "${with_ingress}" ||
-  ! grep -q 'router.middlewares: example-example-private-paths@kubernetescrd' "${with_ingress}"; then
+# request, and an Ingress that sends exactly those paths through it. The
+# Middleware's name follows the service's name, so read it from the render: a
+# service's CI runs this script with its own values file
+middleware=$(awk '/^kind: Middleware$/ {m = 1} m && /^  name: / {print $2; exit}' "${with_ingress}")
+if [ -z "${middleware}" ] ||
+  ! grep -q "router.middlewares: example-${middleware}@kubernetescrd" "${with_ingress}"; then
   echo "ERROR: no Middleware that keeps the metrics and health paths private" >&2
   exit 1
 fi
