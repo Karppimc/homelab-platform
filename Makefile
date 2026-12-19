@@ -40,6 +40,7 @@ help: ## List the targets
 up: ## Plan and apply Terraform (asks), then k3s, the bootstrap Secrets and Argo CD
 	terraform -chdir=$(TF_ROOT) init -input=false
 	terraform -chdir=$(TF_ROOT) apply
+	scripts/trust-k3s-host-keys.sh
 	cd ansible && ansible-playbook playbooks/k3s.yml
 	cd ansible && ansible-playbook playbooks/bootstrap-secrets.yml
 	cd ansible && ansible-playbook playbooks/argocd.yml

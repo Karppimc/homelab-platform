@@ -156,6 +156,8 @@ scripts/                   check-chart-policies.py: renders the charts in platfo
                            check rules and test rules with tests/alerts/; fails if an alert has no test
                            check-alertmanager.py: amtool check-config of the Alertmanager config and the Discord
                            templates rendered for tests/alertmanager/ (compared with the expected files)
+                           trust-k3s-host-keys.sh: after Terraform re-creates the k3s VMs, verifies their host keys
+                           through the Proxmox guest agent and updates known_hosts (run by make up)
                            check-service-chart.sh: renders the service chart with tests/service-chart/values.yaml, then
                            kubeconform, schema negatives and the Kyverno policies
 Makefile                   make up / down / lint and one target per CI check; reads the pinned versions from validate.yml
@@ -179,7 +181,7 @@ All work happens in **WSL (Debian)** in `~/homelab-platform`, not on the Windows
 
 ## Common commands
 
-The `Makefile` wraps the lifecycle and every check: `make help` lists the targets, `make lint` runs what CI runs (CI calls the same targets), `make up` plans and applies Terraform (asks) and runs the playbooks in order, `make down` destroys the k3s VMs only (PBS keeps `prevent_destroy`, the Pi is never touched). The commands below are what the targets run.
+The `Makefile` wraps the lifecycle and every check: `make help` lists the targets, `make lint` runs what CI runs (CI calls the same targets), `make up` plans and applies Terraform (asks), trusts the new VMs' SSH host keys (`scripts/trust-k3s-host-keys.sh`: read inside each VM through the guest agent, added only when they match what the VM presents) and runs the playbooks in order, `make down` destroys the k3s VMs only (PBS keeps `prevent_destroy`, the Pi is never touched; the VMs stay in their backup job, `purge_on_destroy = false`). The commands below are what the targets run.
 
 ```bash
 # Proxmox cluster (as root on a node; the Pi command with sudo on the Pi)
