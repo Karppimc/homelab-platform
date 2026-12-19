@@ -164,6 +164,8 @@ Makefile                   make up / down / lint and one target per CI check; re
 mkdocs.yml                 documentation site (Material for MkDocs, GitHub Pages via .github/workflows/pages.yml);
                            its pages are docs/*.md, its nav is in mkdocs.yml
 docs/adr/                  architecture decision records, one file per decision; README.md is the index (adr.sh keeps it in step)
+docs/modules/              one report per course module (NN-<name>.md): what was built, how to test it, what was
+                           learned; linked from the README skills table and the site's Portfolio section
 docs/recovery.md           recovery matrix (what is backed up where) and runbooks: control plane lost, Proxmox node
                            lost, workstation lost
 .yamllint                  yamllint config for the whole repo
