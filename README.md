@@ -125,6 +125,29 @@ homelab-platform/
 
 ## Getting started
 
+The `Makefile` is the entry point: `make up` brings the platform up (Terraform shows its plan and asks before applying, then the playbooks run in order), `make down` destroys the k3s VMs and nothing else, and `make lint` runs every check the CI workflow runs.
+
+```text
+$ make help
+  help                   List the targets
+  up                     Plan and apply Terraform (asks), then k3s, the bootstrap Secrets and Argo CD
+  down                   Destroy the k3s VMs (never PBS or the Pi); asks before destroying
+  lint                   Every check CI runs, in the same order
+  lint-terraform         terraform fmt for root and modules, init without backend, validate
+  lint-yaml              yamllint for the whole repository
+  lint-ansible           ansible-lint with the pinned collections
+  lint-manifests         kubeconform for the directories with Kubernetes manifests
+  check-baseline         Render and validate the namespace baseline for every workload file
+  check-service-chart    Render the service chart, schema negatives and policies
+  test-policies          kyverno test for every policy
+  check-alert-rules      promtool check and unit tests for platform/alerts
+  check-alertmanager     amtool check of the config and the Discord messages
+  check-chart-policies   Render every chart Argo CD deploys and apply the policies
+  docs                   Build the documentation site with --strict
+```
+
+The steps below are what `make up` runs, one by one.
+
 ### Prerequisites
 
 - Proxmox VE host with a cloud-init VM template (ID `9000`)

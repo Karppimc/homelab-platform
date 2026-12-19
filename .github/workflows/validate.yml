@@ -51,24 +51,16 @@ jobs:
   terraform:
     name: terraform
     runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: infra/terraform/proxmox
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: ${{ env.TERRAFORM_VERSION }}
           terraform_wrapper: false
-      # From infra/terraform, so the modules next to the root are checked too
-      - name: terraform fmt
-        working-directory: infra/terraform
-        run: terraform fmt -check -recursive -diff
-      # No backend and no variables: validate only needs the provider schema
-      - name: terraform init
-        run: terraform init -backend=false -input=false
-      - name: terraform validate
-        run: terraform validate
+      # fmt for the root and the modules, init without a backend (validate only
+      # needs the provider schema), validate
+      - name: make lint-terraform
+        run: make lint-terraform
 
   yamllint:
     name: yamllint
@@ -80,8 +72,8 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Install yamllint
         run: pip install "yamllint==${YAMLLINT_VERSION}"
-      - name: yamllint
-        run: yamllint .
+      - name: make lint-yaml
+        run: make lint-yaml
 
   ansible:
     name: ansible
@@ -99,15 +91,13 @@ jobs:
           pip install
           "ansible-core==${ANSIBLE_CORE_VERSION}"
           "ansible-lint==${ANSIBLE_LINT_VERSION}"
-      - name: Install collections
-        run: ansible-galaxy collection install -r requirements.yml
       # ansible.cfg points at a vault password file that only exists on the
       # workstation. The syntax check never decrypts vault.yml, so a
       # placeholder is enough and the real password stays out of GitHub.
       - name: ansible-lint
         run: |
           echo "placeholder-not-a-secret" > "${RUNNER_TEMP}/vault-pass"
-          ANSIBLE_VAULT_PASSWORD_FILE="${RUNNER_TEMP}/vault-pass" ansible-lint
+          ANSIBLE_VAULT_PASSWORD_FILE="${RUNNER_TEMP}/vault-pass" make -C .. lint-ansible
 
   kubernetes:
     name: kubernetes
@@ -151,36 +141,30 @@ jobs:
       # Helm values files are not manifests, so only the directories that hold
       # Kubernetes resources are checked
       - name: kubeconform
-        run: >-
-          kubeconform -strict -summary
-          -schema-location default
-          -schema-location
-          "https://raw.githubusercontent.com/datreeio/CRDs-catalog/${CRD_CATALOG_REF}/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
-          platform/apps platform/bootstrap platform/policies platform/alerts platform/cert-manager-issuers
-          platform/pve-exporter
+        run: make lint-manifests
       # Helm values and chart templates are not manifests: the namespace baseline
       # chart is rendered for every workload file and the result validated
       - name: namespace baseline
-        run: scripts/check-namespace-baseline.sh
+        run: make check-baseline
       # The platform's service chart must render a workload that passes every
       # policy without an exception
       - name: service chart
-        run: scripts/check-service-chart.sh
+        run: make check-service-chart
       - name: kyverno test
-        run: kyverno test tests/policies
+        run: make test-policies
       # Alert rules are tested like policies: a wrong expression gives no error,
       # the alert just never fires
       - name: alert rules
-        run: scripts/check-alert-rules.py
+        run: make check-alert-rules
       # A broken message template does not fail the sync: Alertmanager fails to
       # send, and the alert never arrives
       - name: alertmanager
-        run: scripts/check-alertmanager.py
+        run: make check-alertmanager
       # Renders every chart in platform/apps with its pinned version and values
       # and applies the policies to the workloads, Helm hook Jobs included.
       # Fetches the charts from their public Helm repositories
       - name: chart policies
-        run: scripts/check-chart-policies.py
+        run: make check-chart-policies
 
   # The documentation site must build without warnings (broken links, missing
   # pages); .github/workflows/pages.yml publishes it from main
@@ -194,8 +178,8 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Install MkDocs
         run: pip install -r docs/requirements.txt
-      - name: mkdocs build --strict
-        run: mkdocs build --strict
+      - name: make docs
+        run: make docs
 
   # The only required check. "if: always()" matters: a skipped job counts as
   # passed for a required check, so this job must run and fail explicitly when
