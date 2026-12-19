@@ -166,6 +166,22 @@ $ make help
   docs                   Build the documentation site with --strict
 ```
 
+### From nothing in 12 minutes
+
+![make up on an empty Proxmox cluster: Terraform creates three VMs, Ansible installs k3s and Argo CD, and every Argo CD application ends Synced and Healthy](docs/assets/make-up.gif)
+
+Recorded on 2026-12-19 at 19:37 UTC, platform at commit [`e2ecfbb`](https://github.com/Karppimc/homelab-platform/commit/e2ecfbb) of `main`, after `make down` had destroyed the k3s VMs. `make up` from start to finish:
+
+| Minute | Step |
+|---|---|
+| 0–4 | Terraform clones three VMs from the cloud-init template on two Proxmox nodes |
+| 4–5 | `scripts/trust-k3s-host-keys.sh` checks each VM's SSH host key through the Proxmox guest agent |
+| 5–6.5 | Ansible installs k3s on the control plane and joins both workers |
+| 6.5–7.5 | Ansible creates the in-cluster Secrets and installs Argo CD, which takes over from Git |
+| 7.5–12 | Argo CD deploys every platform component; all 15 applications Synced and Healthy |
+
+The GIF plays at twice the speed with pauses over 1.5 s cut. The full recording is [docs/assets/make-up.cast](docs/assets/make-up.cast) (`asciinema play`), made with `scripts/record-make-up.sh`. The first attempts at this rebuild failed at five points that never show on a running cluster; they were fixed in [#156](https://github.com/Karppimc/homelab-platform/pull/156).
+
 The steps below are what `make up` runs, one by one.
 
 ### Prerequisites

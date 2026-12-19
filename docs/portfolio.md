@@ -18,4 +18,10 @@ What platform and cloud engineering roles ask for, and where this project shows 
 | Security | No secrets in git (Ansible Vault, Secrets created in the cluster), least-privilege API tokens, HTTPS-only Ingress with a name-constrained local CA, a protected main branch | [ADR 0040](adr/0040-secrets-are-created-in-the-cluster-never-committed.md), [ADR 0044](adr/0044-ingress-certificates-come-from-a-local-ca.md), [ADR 0026](adr/0026-the-main-branch-is-protected-for-everyone.md), [#50](https://github.com/Karppimc/homelab-platform/pull/50) |
 | Documentation and decisions | 50 architecture decision records and a documentation site with onboarding pages and runbooks, built with --strict in CI | [docs/adr/](adr/README.md), [site](https://karppimc.github.io/homelab-platform/), [#145](https://github.com/Karppimc/homelab-platform/pull/145) |
 
+## From nothing in 12 minutes
+
+![make up on an empty Proxmox cluster, ending with every Argo CD application Synced and Healthy](assets/make-up.gif)
+
+`make up` after `make down`, recorded on 2026-12-19 at commit [`e2ecfbb`](https://github.com/Karppimc/homelab-platform/commit/e2ecfbb): Terraform, Ansible and Argo CD bring the platform from three missing VMs to 15 healthy applications. The [README](https://github.com/Karppimc/homelab-platform#from-nothing-in-12-minutes) breaks the run down by minute.
+
 The [decision records](adr/README.md) explain why each part was built the way it was.
