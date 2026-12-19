@@ -72,4 +72,10 @@ resource "proxmox_virtual_environment_vm" "this" {
   }
 
   stop_on_destroy = true
+
+  # The default (true) removes a destroyed VM from every backup job, and
+  # Proxmox deletes a job whose last VM is gone: make down on 2026-12-19 deleted
+  # "k3s VMs to PBS" and the rebuilt VMs had no backups. A job that names a
+  # missing VM only logs an error for it until the VM is back.
+  purge_on_destroy = false
 }

@@ -26,6 +26,15 @@ spec:
       prune: true
       selfHeal: true
     syncOptions:
+      # On an empty cluster the Certificate and Issuer (cert-manager) CRDs arrive with another Application:
+      # skip the dry run and retry until they exist
+      - SkipDryRunOnMissingResource=true
       - CreateNamespace=true
       # Prometheus Operator CRDs are too large for client-side apply annotations
       - ServerSideApply=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m

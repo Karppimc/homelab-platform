@@ -2,17 +2,38 @@
   hosts: k3s_cluster
   become: true
   tasks:
+    # A freshly created VM is still running cloud-init (package upgrades) when
+    # SSH comes up, and apt-daily may start right after: wait for both
+    - name: Wait for cloud-init to finish
+      ansible.builtin.command: cloud-init status --wait
+      register: cloud_init_status
+      changed_when: false
+      # rc 2: finished with recoverable warnings, the node is still usable
+      failed_when: cloud_init_status.rc not in [0, 2]
+      # Read-only, so it also runs in --check mode
+      check_mode: false
+
     - name: Install prerequisites
       ansible.builtin.apt:
         name: curl
         update_cache: true
+        lock_timeout: 600
 
 - name: Install k3s server
   hosts: server
   become: true
   tasks:
     # k3s applies node-taint only when the node first registers, so this file
-    # covers fresh installs; the taint task at the end covers existing nodes
+    # covers fresh installs; the taint task at the end covers existing nodes.
+    # On a fresh VM the directory does not exist yet: the installer creates it
+    - name: Create the k3s config directory
+      ansible.builtin.file:
+        path: /etc/rancher/k3s
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
     - name: Write k3s server config
       ansible.builtin.copy:
         dest: /etc/rancher/k3s/config.yaml
