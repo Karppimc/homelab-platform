@@ -52,4 +52,6 @@ nav:
   - Runbooks:
       - Recovery: recovery.md
   - Decisions: adr/README.md
-  - Portfolio: portfolio.md
+  - Portfolio:
+      - Skills and evidence: portfolio.md
+      - Module 0 Foundation: modules/00-foundation.md

@@ -54,3 +54,4 @@ One record per decision that shaped this repo: the context, the options consider
 | 0048 | [The backup client cannot delete backups](0048-the-backup-client-cannot-delete-backups.md) | Accepted | 2026-12-05 |
 | 0049 | [The backup disk is a virtual disk on the HDD](0049-the-backup-disk-is-a-virtual-disk-on-the-hdd.md) | Accepted | 2026-12-05 |
 | 0050 | [The documentation is a MkDocs site on GitHub Pages](0050-the-documentation-is-a-mkdocs-site-on-github-pages.md) | Accepted | 2026-12-18 |
+| 0051 | [New k3s VMs' host keys are verified through the guest agent](0051-new-k3s-vms-host-keys-are-verified-through-the-guest-agent.md) | Accepted | 2026-12-19 |

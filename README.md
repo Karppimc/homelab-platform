@@ -34,7 +34,7 @@ What platform and cloud engineering roles ask for, and where this repository sho
 | CI/CD | One required check (validate) runs Terraform, Ansible, Kubernetes, policy, alert and docs checks with pinned, checksum-verified tools; the same checks run on a workstation with make lint | [validate.yml](.github/workflows/validate.yml), [Makefile](Makefile), [green run on main](https://github.com/Karppimc/homelab-platform/actions/runs/50523866125), [#5](https://github.com/Karppimc/homelab-platform/pull/5), [#152](https://github.com/Karppimc/homelab-platform/pull/152) |
 | Developer self-service | A golden path: a service template repo, a namespace baseline created from one small file, and a platform-owned service chart; tested end to end by onboarding a throwaway project | [namespace-baseline](platform/namespace-baseline), [service-chart](platform/service-chart), [New project](docs/new-project.md), [#26](https://github.com/Karppimc/homelab-platform/pull/26), [#31](https://github.com/Karppimc/homelab-platform/pull/31), [#151](https://github.com/Karppimc/homelab-platform/pull/151) |
 | Security | No secrets in git (Ansible Vault, Secrets created in the cluster), least-privilege API tokens, HTTPS-only Ingress with a name-constrained local CA, a protected main branch | [ADR 0040](docs/adr/0040-secrets-are-created-in-the-cluster-never-committed.md), [ADR 0044](docs/adr/0044-ingress-certificates-come-from-a-local-ca.md), [ADR 0026](docs/adr/0026-the-main-branch-is-protected-for-everyone.md), [#50](https://github.com/Karppimc/homelab-platform/pull/50) |
-| Documentation and decisions | 50 architecture decision records and a documentation site with onboarding pages and runbooks, built with --strict in CI | [docs/adr/](docs/adr/README.md), [site](https://karppimc.github.io/homelab-platform/), [#145](https://github.com/Karppimc/homelab-platform/pull/145) |
+| Documentation and decisions | Architecture decision records for every significant choice, a documentation site with onboarding pages and runbooks (built with --strict in CI), and a written report per course module | [Module 0](docs/modules/00-foundation.md), [docs/adr/](docs/adr/README.md), [site](https://karppimc.github.io/homelab-platform/), [#145](https://github.com/Karppimc/homelab-platform/pull/145) |
 
 ## Architecture
 
@@ -440,6 +440,7 @@ Every significant decision is an architecture decision record in [`docs/adr/`](d
 - [0016. The k3s VMs use the CPU model x86-64-v3](docs/adr/0016-the-k3s-vms-use-the-cpu-model-x86-64-v3.md)
 - [0017. An apply never reboots a node](docs/adr/0017-an-apply-never-reboots-a-node.md)
 - [0018. Internal names use home.arpa](docs/adr/0018-internal-names-use-home-arpa.md)
+- [0051. New k3s VMs' host keys are verified through the guest agent](docs/adr/0051-new-k3s-vms-host-keys-are-verified-through-the-guest-agent.md)
 
 **GitOps, CI and policy**
 
