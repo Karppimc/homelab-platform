@@ -288,3 +288,62 @@ tests:
                 Prometheus has scraped neither Proxmox node through pve-exporter for 10 minutes, so the
                 Proxmox alerts cannot fire. Check the pve-exporter pod in namespace monitoring, its token
                 Secret and its NetworkPolicy.
+
+  - name: a backup datastore over 80 % fires after an hour, once although four series report it
+    interval: 1m
+    input_series:
+      # 850 of 1000: 85 %, reported for both storage ids through both instances
+      - series: 'pve_disk_usage_bytes{id="storage/pve/pbs-main", instance="pve"}'
+        values: '850x90'
+      - series: 'pve_disk_size_bytes{id="storage/pve/pbs-main", instance="pve"}'
+        values: '1000x90'
+      - series: 'pve_disk_usage_bytes{id="storage/pve2/pbs-main", instance="pve"}'
+        values: '850x90'
+      - series: 'pve_disk_size_bytes{id="storage/pve2/pbs-main", instance="pve"}'
+        values: '1000x90'
+      - series: 'pve_disk_usage_bytes{id="storage/pve/pbs-main", instance="pve2"}'
+        values: '850x90'
+      - series: 'pve_disk_size_bytes{id="storage/pve/pbs-main", instance="pve2"}'
+        values: '1000x90'
+      - series: 'pve_disk_usage_bytes{id="storage/pve2/pbs-main", instance="pve2"}'
+        values: '850x90'
+      - series: 'pve_disk_size_bytes{id="storage/pve2/pbs-main", instance="pve2"}'
+        values: '1000x90'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: ProxmoxBackupDatastoreFilling
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: ProxmoxBackupDatastoreFilling
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: The backup datastore is 85% full
+              description: >-
+                PBS storage pbs-main (datastore main on the USB disk in pve2) has been over
+                80 % full for an hour. Backups fail once it is full. Check the prune job
+                and garbage collection in PBS, or move to a larger disk (CLAUDE.md, "Replacing
+                the backup disk").
+
+  - name: the backup datastore stays quiet at 79 %, when offline (size 0) and for other storages
+    interval: 1m
+    input_series:
+      - series: 'pve_disk_usage_bytes{id="storage/pve/pbs-main", instance="pve"}'
+        values: '790x90'
+      - series: 'pve_disk_size_bytes{id="storage/pve/pbs-main", instance="pve"}'
+        values: '1000x90'
+      # PBS VM down: the storage reports nothing used of nothing, and a stale usage
+      - series: 'pve_disk_usage_bytes{id="storage/pve2/pbs-main", instance="pve"}'
+        values: '5x90'
+      - series: 'pve_disk_size_bytes{id="storage/pve2/pbs-main", instance="pve"}'
+        values: '0x90'
+      # local-lvm is full, but it is not the backup datastore
+      - series: 'pve_disk_usage_bytes{id="storage/pve/local-lvm", instance="pve"}'
+        values: '990x90'
+      - series: 'pve_disk_size_bytes{id="storage/pve/local-lvm", instance="pve"}'
+        values: '1000x90'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: ProxmoxBackupDatastoreFilling
+        exp_alerts: []

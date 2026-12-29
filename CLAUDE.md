@@ -32,7 +32,7 @@ A portfolio **Internal Developer Platform** built on repurposed hardware, demons
 - Changing a member's IP after it has joined means editing `corosync.conf` and certificates by hand: pick the address before joining. If a join fails with `hostname verification failed`, the target's web certificate lacks its IP: `pvecm updatecerts --force` there
 - **The hosts never sleep.** On 2026-12-15 a sleep keypress (`systemd-logind: Suspend key pressed short`) suspended `pve2` for three days: `k3s-worker-2`, Prometheus and the PBS VM were down, and nothing alerted because Prometheus went down with the node (#140). The role `proxmox_host` masks `sleep`, `suspend`, `hibernate` and `hybrid-sleep` and installs `/etc/systemd/logind.conf.d/proxmox-host.conf` (suspend and hibernate keys and the lid switch ignored; it replaced a hand-made `lid.conf` on the laptop `pve`). `systemctl suspend` is refused and logind reports `CanSuspend=no`; the power key still shuts a host down cleanly
 - After a node comes back from an outage, its API (`pveproxy`, `pvedaemon`) can keep reporting the cluster as not quorate although `pvecm status` says Quorate (seen 2026-12-18 after the suspend: `ProxmoxClusterNotQuorate` kept firing for 20 minutes). `systemctl reload pvedaemon pveproxy` on that node refreshes it without downtime
-- Proxmox alerts (`platform/alerts/proxmox.yaml`): `ProxmoxClusterNotQuorate` and `ProxmoxNodeDown` (critical), `ProxmoxQDeviceDown`, `ProxmoxGuestNotRunning` (onboot=1 but stopped for 10 minutes, so an offline migration longer than that fires it), `ProxmoxK3sVMNotBackedUp` (VMs tagged `k3s` outside every backup job) and `ProxmoxExporterDown`
+- Proxmox alerts (`platform/alerts/proxmox.yaml`): `ProxmoxClusterNotQuorate` and `ProxmoxNodeDown` (critical), `ProxmoxQDeviceDown`, `ProxmoxGuestNotRunning` (onboot=1 but stopped for 10 minutes, so an offline migration longer than that fires it), `ProxmoxK3sVMNotBackedUp` (VMs tagged `k3s` outside every backup job), `ProxmoxBackupDatastoreFilling` (storage `pbs-main` over 80 % for an hour) and `ProxmoxExporterDown`
 
 ### Adding a Proxmox node
 
@@ -51,7 +51,7 @@ A portfolio **Internal Developer Platform** built on repurposed hardware, demons
 | Item | Value |
 |---|---|
 | Server | VM 300 `pbs` on `pve2`, `pbs.home.arpa`, `https://192.168.1.233:8007` (port 8007, user `root`, realm Linux PAM; password in the password manager). PBS 4.2, no-subscription repository. VM and ISO in `infra/terraform/proxmox/pbs.tf`; the OS was installed by hand |
-| Disk | WD WD10S21X 1 TB SSHD (serial WD-WX51AA4AXJ1L) over USB 3 on `pve2`, since 2026-12-14 (the Toshiba 3 TB before it was loud; the backups up to 2026-12-08 stay on it). LVM storage `usb-backup` (only on `pve2`) holds one 900 GB virtual disk, the PBS VM's `scsi1` (excluded from Proxmox backups) |
+| Disk | WD WD10S21X 1 TB SSHD (serial WD-WX51AA4AXJ1L) over USB 3 on `pve2` (straight to the node through a USB-SATA adapter since 2026-12-29: the powered hub before it dropped the disk on 2026-12-19, recovery in `docs/recovery.md` runbook D), since 2026-12-14 (the Toshiba 3 TB before it was loud; the backups up to 2026-12-08 stay on it). LVM storage `usb-backup` (only on `pve2`) holds one 900 GB virtual disk, the PBS VM's `scsi1` (excluded from Proxmox backups) |
 | Datastore | `main`, ext4, `/mnt/datastore/main` inside the PBS VM |
 | Proxmox storage | `pbs-main` (all nodes, content `backup`, keep all: pruning is PBS's job), fingerprint pinned |
 | Credentials | PBS user `pve@pbs` (no password) with token `pve@pbs!cluster`; both have only `DatastoreBackup` on `/datastore/main`: back up and restore their own backups, never prune or delete. The token secret lives only in `/etc/pve/priv/storage/pbs-main.pw` and the password manager |
@@ -59,7 +59,7 @@ A portfolio **Internal Developer Platform** built on repurposed hardware, demons
 
 - What is backed up where, and how to restore after losing the control plane, a node or the workstation: `docs/recovery.md` (control plane restore tested 2026-12-06)
 - A backup is incremental and deduplicated: the first run of the three VMs stored about 6.7 GiB of chunks for 20 GiB of data
-- **Restore** (tested 2026-12-05 with worker-2's backup, 50 GB in 71 s). A restored k3s VM is a copy of the live node (IP, k3s identity), so it must not reach the LAN while the original runs:
+- **Restore** (tested 2026-12-05 with worker-2's backup, 50 GB in 71 s, and on 2026-12-29 from the new disk with the control plane's backup, 30 GB in 96 s: booted, guest agent answering, k3s datastore present). A restored k3s VM is a copy of the live node (IP, k3s identity), so it must not reach the LAN while the original runs:
   ```bash
   # on the node that should run the copy
   pvesm list pbs-main                                    # pick the backup
@@ -292,6 +292,8 @@ Full rebuild: `terraform destroy` → `terraform apply` → `ansible-playbook pl
 
 - Terraform state is local → move to a remote backend before multiple people run Terraform. Until then a copy is in Keeper, which is only current if it is uploaded again after every `terraform apply` (`docs/recovery.md`)
 - Backups stay on site: one USB HDD in `pve2`, no off-site copy, and the PBS VM itself is not backed up.
+- Nothing alerts on a backup that is missing or unreadable: the exporter knows whether a VM is in a job, not when its last snapshot was taken. On 2026-12-19 the disk dropped off USB and PBS hid two groups for hours without an alert (#155, runbook D in `docs/recovery.md`); a PBS exporter would close this (#159)
+- A full power-on runs the missed backups (`repeat-missed`) before the PBS VM is up: they fail with `No route to host` and post errors to Discord. Run them by hand once PBS answers (`vzdump <ids> --storage pbs-main --mode snapshot`); `repeat-missed` stays because it works when only `pve` restarts
 - Prometheus and Loki keep 7 days, counted back from their newest data: if the cluster is off longer than that, their history is deleted when it starts again (happened 2026-12-05 after 9.5 days off). The PBS backups hold the VM disks, so a backup from before the shutdown can bring it back
 - Corosync has a single link over the LAN. The QDevice runs on the production Pi, so updating or rebooting it costs the cluster its spare vote for that time (`ProxmoxQDeviceDown` fires after 10 minutes). The Proxmox alerts (`platform/alerts/proxmox.yaml`) depend on prometheus-pve-exporter inside the k3s cluster: if the k3s VMs are down, nothing reports the Proxmox cluster either
 - The local CA has to be imported by hand into every device's trust store (README, "TLS"); until then browsers still warn. Firefox uses its own store. Nothing alerts on a certificate that fails to renew

@@ -74,3 +74,29 @@ Nothing in the cluster depends on the workstation, but every change does.
    - `ansible all -m ansible.builtin.ping`
    - `kubectl get nodes`
    - `terraform plan`, which must show no changes. A plan that wants to create VMs means the state is out of date
+
+## Runbook D: the backup disk dropped off the USB bus
+
+Seen on 2026-12-19 (#155): the USB hub between `pve2` and the backup disk dropped for a few seconds, and the disk came back under a new device name (`sdc` became `sdb`). The PBS VM's data disk, the LV `usb-backup/vm-300-disk-0`, kept pointing at the old device, so every read inside PBS failed. Nothing alerted. The signs:
+
+- `vzdump` fails with `Input/output error (os error 5)` on `.../owner` or `index.json.blob`
+- PBS hides the groups it cannot read: they disappear from `pvesm list pbs-main` and from the PBS UI, although the backups are still on the disk
+- `journalctl -k` on `pve2` shows `USB disconnect` and `Synchronize Cache(10) failed: DID_ERROR`
+
+Check, on `pve2`:
+
+```bash
+dmsetup table usb--backup-vm--300--disk--0     # linear <major>:<minor> 2048
+readlink -f /dev/disk/by-id/ata-WDC_WD10S21X-24R1BT0-SSHD-8GB_WD-WX51AA4AXJ1L
+ls -l <that device>                            # the same major, minor as the table?
+```
+
+If the numbers differ, the mapping points at a device that is gone. Fix, on `pve2`:
+
+1. `qm shutdown 300` (the PBS VM; `qm stop 300` if it hangs)
+2. `lvchange -an usb-backup/vm-300-disk-0`, then `lvchange -ay usb-backup/vm-300-disk-0`
+3. Check that `dmsetup table` now names the current device and that a read works: `dd if=/dev/mapper/usb--backup-vm--300--disk--0 of=/dev/null bs=1M count=64 iflag=direct`
+4. `qm start 300`, wait a minute, then `pvesm list pbs-main` on any node: every group is back
+5. Run the missed backups (`vzdump <ids> --storage pbs-main --mode snapshot`) and look at the kernel log for the cause
+
+A reboot of `pve2` maps the disk again too. The disk was on a powered USB hub until 2026-12-29; it is now connected straight to the node with a USB adapter, which removes the hub as a cause.
