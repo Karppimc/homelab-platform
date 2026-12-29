@@ -18,8 +18,10 @@ TF_ROOT := infra/terraform/proxmox
 # A value from the workflow's env block, e.g. $(call pin,KYVERNO_VERSION)
 pin = $(shell sed -n 's/^  $(1): *"\{0,1\}\([^"]*\)"\{0,1\}$$/\1/p' $(WORKFLOW))
 
+# Schema pins for scripts/kubeconform.sh, which every kubeconform check uses
 export CRD_CATALOG_REF ?= $(call pin,CRD_CATALOG_REF)
-CRD_SCHEMAS := https://raw.githubusercontent.com/datreeio/CRDs-catalog/$(CRD_CATALOG_REF)/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
+export KUBERNETES_SCHEMA_REF ?= $(call pin,KUBERNETES_SCHEMA_REF)
+export KUBERNETES_SCHEMA_VERSION ?= $(call pin,KUBERNETES_SCHEMA_VERSION)
 MANIFEST_DIRS := platform/apps platform/bootstrap platform/policies platform/alerts \
 	platform/cert-manager-issuers platform/pve-exporter
 
@@ -88,7 +90,7 @@ lint-ansible: ## ansible-lint with the pinned collections
 
 lint-manifests: ## kubeconform for the directories with Kubernetes manifests
 	@$(call need,kubeconform,KUBECONFORM_VERSION)
-	kubeconform -strict -summary -schema-location default -schema-location '$(CRD_SCHEMAS)' $(MANIFEST_DIRS)
+	scripts/kubeconform.sh $(MANIFEST_DIRS)
 
 check-baseline: ## Render and validate the namespace baseline for every workload file
 	@$(call need,helm,HELM_VERSION)

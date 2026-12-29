@@ -43,6 +43,12 @@ env:
   ALERTMANAGER_SHA256: 265b9d1e55ef0d5306a436018af6d2b686c2ce051f03d968f7464ecb1372a7e8
   KUBECONFORM_VERSION: v0.8.0
   KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+  # Schemas of the native Kubernetes resources come from
+  # yannh/kubernetes-json-schema, pinned to a commit. The version is the
+  # cluster's (k3s_version in Ansible): bump them together, and move the commit
+  # when it does not have the new version yet
+  KUBERNETES_SCHEMA_REF: d1c4696e4196b30341bd6831f1eaead0585ce936
+  KUBERNETES_SCHEMA_VERSION: 1.36.5
   # CRD schemas (Argo CD, Kyverno) come from datreeio/CRDs-catalog, pinned to
   # a commit
   CRD_CATALOG_REF: 89c736bdde38b5fecd0f8436ec5f3aa3679a3b86

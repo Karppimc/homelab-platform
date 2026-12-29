@@ -2,12 +2,11 @@
 # Lint the namespace baseline chart and validate what it renders for every
 # workload file in platform/workloads/. Needs helm and kubeconform.
 #
-# CRD_CATALOG_REF pins the CRD schema catalog (AppProject); CI sets it.
+# scripts/kubeconform.sh pins the schemas, those of the CRDs (AppProject) included.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 chart=platform/namespace-baseline
-catalog="https://raw.githubusercontent.com/datreeio/CRDs-catalog/${CRD_CATALOG_REF:-main}"
 
 shopt -s nullglob
 files=(platform/workloads/*.yaml)
@@ -27,7 +26,5 @@ for file in "${files[@]}"; do
   fi
   helm lint "${chart}" --values "${file}" --quiet
   helm template "baseline-${name}" "${chart}" --values "${file}" |
-    kubeconform -strict -summary \
-      -schema-location default \
-      -schema-location "${catalog}/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
+    scripts/kubeconform.sh
 done

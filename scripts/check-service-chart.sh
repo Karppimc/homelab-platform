@@ -9,14 +9,13 @@
 # service's CI passes its own deploy/values.yaml, so a values file that the
 # platform would refuse fails in the service's pull request.
 #
-# CRD_CATALOG_REF pins the CRD schema catalog (ServiceMonitor); CI sets it.
+# scripts/kubeconform.sh pins the schemas, those of the CRDs (ServiceMonitor) included.
 set -euo pipefail
 
 # Resolve the values file before changing directory: it may be relative to the caller
 values=$(realpath "${1:-$(dirname "$0")/../tests/service-chart/values.yaml}")
 cd "$(dirname "$0")/.."
 chart=platform/service-chart
-catalog="https://raw.githubusercontent.com/datreeio/CRDs-catalog/${CRD_CATALOG_REF:-main}"
 
 # kubeconform only reads files with a YAML extension
 rendered=$(mktemp --suffix=.yaml)
@@ -26,10 +25,7 @@ helm lint "${chart}" --values "${values}" --quiet
 helm template example "${chart}" --namespace example --values "${values}" >"${rendered}"
 
 echo "=== kubeconform"
-kubeconform -strict -summary \
-  -schema-location default \
-  -schema-location "${catalog}/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
-  "${rendered}"
+scripts/kubeconform.sh "${rendered}"
 # Deployment, Service and ServiceMonitor: fewer means the render went wrong
 if [ "$(grep -c '^kind:' "${rendered}")" -lt 3 ]; then
   echo "ERROR: expected at least 3 rendered resources" >&2
@@ -68,10 +64,7 @@ for path in /metrics /healthz /readyz; do
     exit 1
   }
 done
-kubeconform -strict -summary \
-  -schema-location default \
-  -schema-location "${catalog}/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
-  "${with_ingress}"
+scripts/kubeconform.sh "${with_ingress}"
 
 echo "=== values schema"
 # The schema must refuse what the policies would refuse later
