@@ -478,6 +478,7 @@ Every significant decision is an architecture decision record in [`docs/adr/`](d
 - [0043. Logs carry few, stable labels](docs/adr/0043-logs-carry-few-stable-labels.md)
 - [0044. Ingress certificates come from a local CA](docs/adr/0044-ingress-certificates-come-from-a-local-ca.md)
 - [0045. Alerts go to one Discord channel](docs/adr/0045-alerts-go-to-one-discord-channel.md)
+- [0053. natrontech/pbs-exporter reports the PBS backups to Prometheus](docs/adr/0053-natrontech-pbs-exporter-reports-the-pbs-backups-to-prometheu.md)
 
 **Backups and recovery**
 

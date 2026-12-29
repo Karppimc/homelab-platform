@@ -23,7 +23,7 @@ export CRD_CATALOG_REF ?= $(call pin,CRD_CATALOG_REF)
 export KUBERNETES_SCHEMA_REF ?= $(call pin,KUBERNETES_SCHEMA_REF)
 export KUBERNETES_SCHEMA_VERSION ?= $(call pin,KUBERNETES_SCHEMA_VERSION)
 MANIFEST_DIRS := platform/apps platform/bootstrap platform/policies platform/alerts \
-	platform/cert-manager-issuers platform/pve-exporter
+	platform/cert-manager-issuers platform/pve-exporter platform/pbs-exporter
 
 # Fails with the version CI uses when a tool is missing: $(call need,kyverno,KYVERNO_VERSION)
 need = command -v $(1) >/dev/null || { \

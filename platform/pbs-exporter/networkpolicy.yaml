@@ -1,0 +1,31 @@
+# The exporter answers Prometheus only, and talks to the PBS API only. It needs no
+# DNS: the name of PBS is in the pod's hosts file (hostAliases in deployment.yaml).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pbs-exporter
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: pbs-exporter
+    app.kubernetes.io/part-of: monitoring
+    app.kubernetes.io/managed-by: argocd
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: pbs-exporter
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 10019
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.168.1.233/32
+      ports:
+        - protocol: TCP
+          port: 8007
