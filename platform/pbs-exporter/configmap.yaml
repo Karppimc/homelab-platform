@@ -1,0 +1,51 @@
+# The certificate of the PBS web server (public, self-signed), so the exporter can
+# verify whom it sends its token to. Its SHA256 fingerprint is the one pinned in the
+# Proxmox storage pbs-main. PBS makes a new certificate when it is reinstalled:
+#   openssl s_client -connect 192.168.1.233:8007 </dev/null 2>/dev/null | openssl x509
+# Compare the fingerprint with the one in the PBS dashboard, replace it here, and
+# restart the exporter (it reads the file once, at start).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pbs-exporter-ca
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: pbs-exporter
+    app.kubernetes.io/part-of: monitoring
+    app.kubernetes.io/managed-by: argocd
+data:
+  pbs.crt: |
+    -----BEGIN CERTIFICATE-----
+    MIIF8TCCA9mgAwIBAgIBADANBgkqhkiG9w0BAQsFADBnMR4wHAYDVQQKDBVQcm94
+    bW94IEJhY2t1cCBTZXJ2ZXIxLTArBgNVBAsMJEJEOTI5ODE0LTY1NDctNENCNC05
+    MTYwLTkwREIwMzBEODcwQjEWMBQGA1UEAwwNcGJzLmhvbWUuYXJwYTAgFw0yNjEy
+    MDUxNTU3MTZaGA8zMDI2MDQwNzE1NTcxNlowZzEeMBwGA1UECgwVUHJveG1veCBC
+    YWNrdXAgU2VydmVyMS0wKwYDVQQLDCRCRDkyOTgxNC02NTQ3LTRDQjQtOTE2MC05
+    MERCMDMwRDg3MEIxFjAUBgNVBAMMDXBicy5ob21lLmFycGEwggIiMA0GCSqGSIb3
+    DQEBAQUAA4ICDwAwggIKAoICAQDMbJecqpr3VEoMO3CPOc8zz2REkJfIkNl7u4Fo
+    lJE+o0BDPLWLibpl0ZkAZk2aHHg/VzJghudn9C9QfQGF0GQrc1U5B0NZGvyXAZ+E
+    EAQGn95we9x9GwE+eiX5WMUaynDFaW8MCei2hfF5q8gowFrufW/1ac+kTixPGHFl
+    muB8q1znGA+GFIqc/LgXgKwstvsyuPOXP5LknAADr8YVIwOHI28GT/bGr5hDZPjy
+    JJ8qU2PFwD3gsriFfPP/pODlgenGbCuHW0p+bqukVFnsZFsmgLO/mhlUcWlXYSxh
+    nCEjKNB13hyqfkwGEW/wa64S1mvylATcIpArA3KuHgSsB8yVyH0CYlYg6k8eroKG
+    VGnrYVqqYWtYtlisKBgMdNcS/q8oFwbziqFqGBD/4ACuRlY6Fhd42dK5QbSyJ+ay
+    D6tGwdH2PYdPZpz14kiorFemPTconOQ8enats1PqKrCdeAC7EKVSGB3PTI9KGwTn
+    tob7EGlGukOOmTHbxNflKI0oi8ghvKobK8zhPVqtcXpC9hvToi1n3BaL/WwZU+SY
+    nQxBd2BS6oebUPIqjT1h9NISo6ce6rYMBAr0WFDUEwWfxMArZDHc/FcTsx0y61Av
+    zrzUMIypKvBSlRbOZHrcpgaA5sxFDNUt550rNokfhkCJa7Ih6VLqXZKNj3Ml0sIS
+    hOpS+wIDAQABo4GlMIGiMAkGA1UdEwQCMAAwEwYDVR0lBAwwCgYIKwYBBQUHAwEw
+    QAYDVR0RBDkwN4cEfwAAAYcQAAAAAAAAAAAAAAAAAAAAAYIJbG9jYWxob3N0ggNw
+    YnOCDXBicy5ob21lLmFycGEwHQYDVR0OBBYEFOK0RErA2w1nHNdwD6hWm3UBBh5j
+    MB8GA1UdIwQYMBaAFOK0RErA2w1nHNdwD6hWm3UBBh5jMA0GCSqGSIb3DQEBCwUA
+    A4ICAQBFVel3F2oNcx6QuIiWDD648AaMh7w5CVSDV7MYyIE88JsV9BojBRrUPIFr
+    q/lU0ppIHf2t7iZXytFRED8BP+ts9yiphpYFL490nDDEk4+VLvOc367lSXN4jGpA
+    Ir3GuzkzaRbJqxG6Cj1KajCySz230cT7Hzxw9/Y+7ccf1RsQfvYo4KE/ELf0SFZG
+    I3ls5FB5bYbj0pjGoouC0q2/tf+4ftRdZWXLQ/FZxoiNGBrhr4lzOf4nHLZqPfQk
+    90xHArYub6vTdKz4jWl7FMQXqXFx7GwZlDcj44D05qY/gNbNWokLR+T4laXB5xOh
+    a4fdvkXDd7MGHcYl3E+w9wyC3QVLkEwqb/PRn2mLCEH7pqG6CVM9/Sr7NtiftDhI
+    3c+lLdk/tLEuadg//mfBdIL99Oc4w0K2RzqrYNg0HMc02nCMmIYWOBtrnrzoPsce
+    xkJn/GDzcDq2jk08JZsvra70797nblj3g4tATaEhIWZ8t/Qq0I19zoavfl23a6Wr
+    U20rbPPi36YPJxobwt8kiNRGed5tmoCfIiINHBQZrLYUh2yJLGa3QEpI+Y0xiko7
+    j1bFWWS0In2o6tQoWrQcQ7Syg2T7xzhJUPZaS+2Z/T4NLavUghgizEolVwMsGNvr
+    65xfV9PFgc7hwLGL9vjANY0y2MoU1/8/lKDxwVBWUcbH7faYUA==
+    -----END CERTIFICATE-----

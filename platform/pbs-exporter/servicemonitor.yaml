@@ -1,0 +1,24 @@
+# Each scrape asks PBS for the datastore, its snapshots and the server's status.
+# scrapeTimeout is above the exporter's own limits (deployment.yaml), so a slow PBS
+# shows up as pbs_up 0 or a failed scrape, not as a scrape cut off half way.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: pbs-exporter
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: pbs-exporter
+    app.kubernetes.io/part-of: monitoring
+    app.kubernetes.io/managed-by: argocd
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pbs-exporter
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 60s
+      scrapeTimeout: 30s
+      relabelings:
+        - targetLabel: instance
+          replacement: pbs
