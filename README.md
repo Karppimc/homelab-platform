@@ -128,7 +128,7 @@ homelab-platform/
 │   ├── cert-manager-issuers/  # ClusterIssuer for the local CA
 │   ├── kyverno/          # Kyverno Helm values
 │   ├── policies/         # Kyverno ValidatingPolicies (CEL)
-│   ├── alerts/           # PrometheusRules for Argo CD and Kyverno
+│   ├── alerts/           # PrometheusRules: Argo CD, Kyverno, Proxmox, backups
 │   ├── monitoring/       # kube-prometheus-stack, Loki and Alloy values
 │   ├── namespace-baseline/  # Helm chart: namespace, quota, network policies, Argo CD project
 │   ├── service-chart/    # Helm chart: Deployment, Service and ServiceMonitor for a service
@@ -362,6 +362,8 @@ Alertmanager sends platform alerts to one Discord channel. The webhook URL is a 
 | kube-prometheus-stack defaults | 134 (32 critical, 93 warning, 7 info) | `KubePodCrashLooping`, `KubeNodeNotReady`, `KubeNodePressure` (memory, disk and PID pressure), `NodeFilesystemAlmostOutOfSpace`, `TargetDown`, `KubePersistentVolumeFillingUp` |
 | `platform/alerts/argocd.yaml` | 3 | An application is Degraded for 10 minutes or OutOfSync for 15; the application metrics are missing |
 | `platform/alerts/kyverno.yaml` | 2 | A denying policy rejected a request; the background scan found a resource that violates a denying policy |
+| `platform/alerts/proxmox.yaml` | 7 | A Proxmox node is down or without quorum; a VM that should run is stopped; the backup datastore is over 80 % full |
+| `platform/alerts/backup.yaml` | 3 | A k3s VM has no readable backup, or its newest one is over 26 hours old; Proxmox Backup Server does not answer |
 
 Rules for the control-plane components that k3s runs inside one process (etcd, scheduler, controller manager, kube-proxy) are switched off: there is nothing to scrape, so they would only produce false alarms.
 
