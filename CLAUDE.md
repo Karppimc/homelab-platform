@@ -110,7 +110,7 @@ ansible/                   Ansible: k3s installation, Argo CD bootstrap
   inventory/hosts.yml
   inventory/group_vars/k3s_cluster/vars.yml
   inventory/group_vars/k3s_cluster/vault.yml   (Ansible Vault, encrypted)
-  requirements.yml         pinned collections (kubernetes.core)
+  requirements.yml         collections (kubernetes.core, community.crypto) from GitHub, pinned by commit
   playbooks/k3s.yml
   playbooks/bootstrap-secrets.yml  (localhost; creates in-cluster Secrets: random ones once, e.g. grafana-admin, and
                            vault-backed ones on every run, e.g. alertmanager-discord)
@@ -255,6 +255,7 @@ Full rebuild: `terraform destroy` → `terraform apply` → `ansible-playbook pl
 - **Issues:** portfolio-course tasks use `.github/ISSUE_TEMPLATE/task.md` (Goal, Acceptance criteria, Relevant job postings, Evidence). Each belongs to a milestone `M00 Foundation` … `M10 Operations` and carries its `module-NN` label next to one type label (`terraform`, `ansible`, `kubernetes`, `docs`, `ci`, `bug`); `adr`, `evidence`, `security` and `observability` are extra labels, `sandbox` marks experiments outside the portfolio. A module is done when its issues are closed and `docs/modules/NN-<name>.md` and its evidence exist
 - **LF line endings** enforced via `.gitattributes`
 - **Pin versions** (providers, k3s, charts, images). No `latest`.
+- **Ansible collections come from GitHub, not Ansible Galaxy** (ADR 0052, #162): Galaxy was breached on 2026-12-07 and taken offline on 2026-12-26. `ansible/requirements.yml` uses `type: git` with the full commit of the release tag. To bump: `git ls-remote --tags <url> <tag>`, take the `<tag>^{}` line if there is one (an annotated tag), otherwise the plain line, and keep the tag in a comment. `make lint-ansible` and CI install from there; the playbooks use the copies bundled in the pipx `ansible` package (from PyPI), so a version bump also needs the same version there or the collection installed into the playbooks' path
 - **Idempotency:** playbooks must be safe to re-run (`creates:`, proper modules over raw shell where possible)
 - **Least privilege** for every service account and token
 - **Docs go in `docs/`** as Markdown and appear on the site (https://karppimc.github.io/homelab-platform/): a new page gets a `nav` entry in `mkdocs.yml`, a new ADR only goes into `docs/adr/` and the index. CI builds the site with `mkdocs build --strict` (job `docs`), so a broken link fails the PR. Use plain Markdown and the extensions already in `mkdocs.yml`: the site moves to Zensical before Material for MkDocs reaches end of life on 2027-05-05 (ADR 0050)
