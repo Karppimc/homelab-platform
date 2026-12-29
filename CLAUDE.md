@@ -158,6 +158,8 @@ scripts/                   check-chart-policies.py: renders the charts in platfo
                            templates rendered for tests/alertmanager/ (compared with the expected files)
                            trust-k3s-host-keys.sh: after Terraform re-creates the k3s VMs, verifies their host keys
                            through the Proxmox guest agent and updates known_hosts (run by make up)
+                           kubeconform.sh: kubeconform with the pinned schema locations; used by make lint-manifests
+                           and by the namespace baseline and service chart checks
                            check-service-chart.sh: renders the service chart with tests/service-chart/values.yaml, then
                            kubeconform, schema negatives and the Kyverno policies
 Makefile                   make up / down / lint and one target per CI check; reads the pinned versions from validate.yml
@@ -227,8 +229,7 @@ kyverno test tests/policies
 scripts/check-alertmanager.py         # amtool: config + Discord messages; --update rewrites the expected files
 scripts/check-alert-rules.py          # promtool check + unit tests for platform/alerts (needs promtool on PATH)
 scripts/check-chart-policies.py   # helm template every chart in platform/apps, then kyverno apply (hook Jobs included)
-kubeconform -strict -summary -schema-location default \
-  -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+scripts/kubeconform.sh \
   platform/apps platform/bootstrap platform/policies platform/alerts platform/cert-manager-issuers platform/pve-exporter
 ```
 
@@ -265,7 +266,7 @@ Full rebuild: `terraform destroy` → `terraform apply` → `ansible-playbook pl
 - **Services use the platform chart:** a service's Application takes `platform/service-chart` from this repo and `deploy/values.yaml` from the service's repo (`$values` ref); both repos go in the workload's `sourceRepos`. Change the chart, not the service, when a policy changes; `scripts/check-service-chart.sh` must pass without exceptions
 - **Standard labels:** `require-standard-labels` (Deny) requires `app.kubernetes.io/name`, `part-of` and `managed-by` on Deployments, StatefulSets, DaemonSets, Jobs, CronJobs, their pod templates (and a CronJob's job template) and Pods, outside `kube-system` and `kyverno`. A chart that does not label its pods needs chart values (`podLabels` and the like) or a narrow PolicyException before it can be deployed. An ad hoc `kubectl run` pod needs the three labels too (`--labels`). `scripts/check-chart-policies.py` prints violations of audit-only policies as warnings and fails only on policies that deny
 - **Every policy change comes with test cases** in `tests/policies/<policy>/`: at least one good, one bad and the edge cases. A resource that a policy must not match (excluded namespace, PolicyException) is asserted with `result: skip`; any other expected result passes silently for it
-- **CI versions are pinned in one place**, the `env` block of `.github/workflows/validate.yml`: actions by commit SHA, binaries by SHA256, the CRD schema catalog by commit. Keep the Kyverno CLI version equal to the cluster's
+- **CI versions are pinned in one place**, the `env` block of `.github/workflows/validate.yml`: actions by commit SHA, binaries by SHA256, the CRD schema catalog and the native Kubernetes schemas by commit. `scripts/kubeconform.sh` is the only place that calls kubeconform with them. `KUBERNETES_SCHEMA_VERSION` follows `k3s_version`: bump them together. Keep the Kyverno CLI version equal to the cluster's
 - CI has no vault password: `ansible-lint` runs with a placeholder password file, which is enough because the syntax check never decrypts `vault.yml`. Never add the real password as a GitHub secret for linting
 - **Alerts:** everything except `Watchdog`, `InfoInhibitor` and `severity: info` goes to Discord. New platform rules go in `platform/alerts/` as PrometheusRules, and **every rule change comes with test cases** in `tests/alerts/` (it fires when it should and stays quiet otherwise); `scripts/check-alert-rules.py` refuses an alert without a test. Also evaluate the expression against the live Prometheus before the PR: the tests use made-up series, the cluster has the real label names. Remember that `increase()` does not see a counter series that has just appeared (see the comment in `platform/alerts/kyverno.yaml`). Run `ansible-lint` through `make lint-ansible`: a plain `ansible-lint` from pipx cannot find `kubernetes.core` (bundled in the separate `ansible` environment), the target installs the pinned collections into `ansible/.ansible/collections` and points it there
 - **Discord messages** come from the templates in `alertmanager.templateFiles` (kube-prometheus-stack values). After changing them, run `scripts/check-alertmanager.py --update` and read the diff of `tests/alertmanager/*.txt`: that is what the channel will show. A label that only describes the scrape (exporter pod, endpoint, instance of an exporter) does not belong in a message; drop it in the rule (`max by (...)`) or leave it out of the template's "where" list
