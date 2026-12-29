@@ -73,9 +73,14 @@ lint-yaml: ## yamllint for the whole repository
 # ansible-lint reads only that path. Without SCAN_SYS_PATH=false, ansible-galaxy
 # counts a collection bundled in another Python environment (the pipx package
 # "ansible") as installed, and ansible-lint, in its own environment, cannot find
-# it. CI has no vault password: it sets ANSIBLE_VAULT_PASSWORD_FILE to a placeholder
+# it. CI has no vault password: it sets ANSIBLE_VAULT_PASSWORD_FILE to a placeholder.
+# The collections are cloned from GitHub at a pinned commit (requirements.yml);
+# the GIT_CONFIG_* variables silence git's "detached HEAD" advice for each clone
 lint-ansible: export ANSIBLE_COLLECTIONS_PATH = $(CURDIR)/ansible/.ansible/collections
 lint-ansible: export ANSIBLE_COLLECTIONS_SCAN_SYS_PATH = false
+lint-ansible: export GIT_CONFIG_COUNT = 1
+lint-ansible: export GIT_CONFIG_KEY_0 = advice.detachedHead
+lint-ansible: export GIT_CONFIG_VALUE_0 = false
 lint-ansible: ## ansible-lint with the pinned collections
 	@$(call need,ansible-lint,ANSIBLE_LINT_VERSION)
 	cd ansible && ansible-galaxy collection install -r requirements.yml -p .ansible/collections >/dev/null
