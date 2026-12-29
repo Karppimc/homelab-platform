@@ -33,6 +33,7 @@ A portfolio **Internal Developer Platform** built on repurposed hardware, demons
 - **The hosts never sleep.** On 2026-12-15 a sleep keypress (`systemd-logind: Suspend key pressed short`) suspended `pve2` for three days: `k3s-worker-2`, Prometheus and the PBS VM were down, and nothing alerted because Prometheus went down with the node (#140). The role `proxmox_host` masks `sleep`, `suspend`, `hibernate` and `hybrid-sleep` and installs `/etc/systemd/logind.conf.d/proxmox-host.conf` (suspend and hibernate keys and the lid switch ignored; it replaced a hand-made `lid.conf` on the laptop `pve`). `systemctl suspend` is refused and logind reports `CanSuspend=no`; the power key still shuts a host down cleanly
 - After a node comes back from an outage, its API (`pveproxy`, `pvedaemon`) can keep reporting the cluster as not quorate although `pvecm status` says Quorate (seen 2026-12-18 after the suspend: `ProxmoxClusterNotQuorate` kept firing for 20 minutes). `systemctl reload pvedaemon pveproxy` on that node refreshes it without downtime
 - Proxmox alerts (`platform/alerts/proxmox.yaml`): `ProxmoxClusterNotQuorate` and `ProxmoxNodeDown` (critical), `ProxmoxQDeviceDown`, `ProxmoxGuestNotRunning` (onboot=1 but stopped for 10 minutes, so an offline migration longer than that fires it), `ProxmoxK3sVMNotBackedUp` (VMs tagged `k3s` outside every backup job), `ProxmoxBackupDatastoreFilling` (storage `pbs-main` over 80 % for an hour) and `ProxmoxExporterDown`
+- Backup alerts (`platform/alerts/backup.yaml`, from pbs-exporter): `ProxmoxBackupMissing` (critical: PBS lists no finished backup of a VM tagged `k3s`, because none was taken or its group cannot be read), `ProxmoxBackupStale` (the newest one is over 26 hours old; expected after the cluster has been off that long, until a backup has run) and `ProxmoxBackupServerDown` (PBS or the exporter has not answered for 15 minutes, so the other two are blind)
 
 ### Adding a Proxmox node
 
@@ -127,7 +128,7 @@ platform/                  GitOps: everything here is deployed by Argo CD from G
   cert-manager-issuers/    ClusterIssuer `homelab-ca` (local CA); Application `cert-manager-issuers`. An Ingress gets a
                            certificate with the annotation cert-manager.io/cluster-issuer: homelab-ca and a tls secretName
   alerts/                  PrometheusRules beyond the kube-prometheus-stack defaults (Argo CD applications, Kyverno
-                           denials, the Proxmox cluster), namespace monitoring; Application `alerts`
+                           denials, the Proxmox cluster, the VM backups), namespace monitoring; Application `alerts`
   policies/                Kyverno ValidatingPolicy (policies.kyverno.io/v1, CEL); ClusterPolicy is deprecated in 1.19, do not use it
                            PolicyExceptions live here too but must use namespace kyverno (only namespace honoured)
   monitoring/              kube-prometheus-stack, Loki and Alloy values (namespace monitoring)
@@ -298,7 +299,7 @@ Full rebuild: `terraform destroy` → `terraform apply` → `ansible-playbook pl
 
 - Terraform state is local → move to a remote backend before multiple people run Terraform. Until then a copy is in Keeper, which is only current if it is uploaded again after every `terraform apply` (`docs/recovery.md`)
 - Backups stay on site: one USB HDD in `pve2`, no off-site copy, and the PBS VM itself is not backed up.
-- Nothing alerts on a backup that is missing or unreadable: the exporter knows whether a VM is in a job, not when its last snapshot was taken. On 2026-12-19 the disk dropped off USB and PBS hid two groups for hours without an alert (#155, runbook D in `docs/recovery.md`); a PBS exporter would close this (#159)
+- The backup alerts cover the k3s VMs only: nothing alerts on a stale weekly backup of template 9000 or on a failed verify job (PBS posts that one to Discord itself). They run inside the k3s cluster, so they are silent when it is down
 - A full power-on runs the missed backups (`repeat-missed`) before the PBS VM is up: they fail with `No route to host` and post errors to Discord. Run them by hand once PBS answers (`vzdump <ids> --storage pbs-main --mode snapshot`); `repeat-missed` stays because it works when only `pve` restarts
 - Prometheus and Loki keep 7 days, counted back from their newest data: if the cluster is off longer than that, their history is deleted when it starts again (happened 2026-12-05 after 9.5 days off). The PBS backups hold the VM disks, so a backup from before the shutdown can bring it back
 - Corosync has a single link over the LAN. The QDevice runs on the production Pi, so updating or rebooting it costs the cluster its spare vote for that time (`ProxmoxQDeviceDown` fires after 10 minutes). The Proxmox alerts (`platform/alerts/proxmox.yaml`) depend on prometheus-pve-exporter inside the k3s cluster: if the k3s VMs are down, nothing reports the Proxmox cluster either

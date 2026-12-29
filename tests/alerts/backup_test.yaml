@@ -1,0 +1,314 @@
+# Unit tests for platform/alerts/backup.yaml, run by scripts/check-alert-rules.py
+# (promtool test rules). rules/backup.yaml is extracted from the PrometheusRule.
+#
+# promtool's clock starts at 0, so a backup time of 0 is one taken at the start of
+# the test. pve-exporter is scraped once per Proxmox node: every guest exists twice.
+rule_files:
+  - rules/backup.yaml
+evaluation_interval: 1m
+
+tests:
+  - name: fresh backups raise nothing, and VMs without the tag k3s are not expected to have one
+    interval: 1m
+    input_series:
+      - series: >-
+          pve_guest_info{id="qemu/201", name="k3s-cp-1", node="pve", tags="control-plane;k3s;terraform",
+          template="0", type="qemu", instance="pve"}
+        values: '1x120'
+      - series: >-
+          pve_guest_info{id="qemu/201", name="k3s-cp-1", node="pve", tags="control-plane;k3s;terraform",
+          template="0", type="qemu", instance="pve2"}
+        values: '1x120'
+      - series: >-
+          pve_guest_info{id="qemu/211", name="k3s-worker-1", node="pve", tags="k3s;terraform;worker",
+          template="0", type="qemu", instance="pve"}
+        values: '1x120'
+      - series: >-
+          pve_guest_info{id="qemu/211", name="k3s-worker-1", node="pve", tags="k3s;terraform;worker",
+          template="0", type="qemu", instance="pve2"}
+        values: '1x120'
+      - series: >-
+          pve_guest_info{id="qemu/300", name="pbs", node="pve2", tags="terraform", template="0",
+          type="qemu", instance="pve"}
+        values: '1x120'
+      - series: >-
+          pve_guest_info{id="qemu/300", name="pbs", node="pve2", tags="terraform", template="0",
+          type="qemu", instance="pve2"}
+        values: '1x120'
+      - series: >-
+          pbs_snapshot_vm_last_timestamp{datastore="main", namespace="", backup_type="vm", vm_id="201",
+          vm_name="x", instance="pbs"}
+        values: '0x120'
+      - series: >-
+          pbs_snapshot_vm_last_timestamp{datastore="main", namespace="", backup_type="vm", vm_id="211",
+          vm_name="x", instance="pbs"}
+        values: '0x120'
+      - series: 'pbs_up{job="pbs-exporter", instance="pbs"}'
+        values: '1x120'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: ProxmoxBackupMissing
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: ProxmoxBackupStale
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: ProxmoxBackupServerDown
+        exp_alerts: []
+
+  - name: a group that PBS stops listing fires after 30 minutes, for that VM only
+    interval: 1m
+    input_series:
+      - series: >-
+          pve_guest_info{id="qemu/201", name="k3s-cp-1", node="pve", tags="control-plane;k3s;terraform",
+          template="0", type="qemu", instance="pve"}
+        values: '1x60'
+      - series: >-
+          pve_guest_info{id="qemu/201", name="k3s-cp-1", node="pve", tags="control-plane;k3s;terraform",
+          template="0", type="qemu", instance="pve2"}
+        values: '1x60'
+      - series: >-
+          pve_guest_info{id="qemu/211", name="k3s-worker-1", node="pve", tags="k3s;terraform;worker",
+          template="0", type="qemu", instance="pve"}
+        values: '1x60'
+      - series: >-
+          pve_guest_info{id="qemu/211", name="k3s-worker-1", node="pve", tags="k3s;terraform;worker",
+          template="0", type="qemu", instance="pve2"}
+        values: '1x60'
+      - series: >-
+          pbs_snapshot_vm_last_timestamp{datastore="main", namespace="", backup_type="vm", vm_id="201",
+          vm_name="x", instance="pbs"}
+        values: '0x60'
+      - series: >-
+          pbs_snapshot_vm_last_timestamp{datastore="main", namespace="", backup_type="vm", vm_id="211",
+          vm_name="x", instance="pbs"}
+        values: '0x5 stale'
+      - series: 'pbs_up{job="pbs-exporter", instance="pbs"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ProxmoxBackupMissing
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: ProxmoxBackupMissing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              id: qemu/211
+              name: k3s-worker-1
+            exp_annotations:
+              summary: k3s VM k3s-worker-1 has no readable backup
+              description: >-
+                PBS has listed no finished backup of VM k3s-worker-1 (qemu/211) in datastore
+                main for 30 minutes. Either none was ever taken, or PBS cannot read the backup
+                group: check the backup disk first (docs/recovery.md, runbook D).
+      - eval_time: 40m
+        alertname: ProxmoxBackupStale
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: ProxmoxBackupServerDown
+        exp_alerts: []
+
+  - name: a backup of a container with the same ID, or in another datastore, does not count
+    interval: 1m
+    input_series:
+      - series: >-
+          pve_guest_info{id="qemu/201", name="k3s-cp-1", node="pve", tags="control-plane;k3s;terraform",
+          template="0", type="qemu", instance="pve"}
+        values: '1x60'
+      - series: >-
+          pve_guest_info{id="qemu/201", name="k3s-cp-1", node="pve", tags="control-plane;k3s;terraform",
+          template="0", type="qemu", instance="pve2"}
+        values: '1x60'
+      - series: >-
+          pve_guest_info{id="qemu/211", name="k3s-worker-1", node="pve", tags="k3s;terraform;worker",
+          template="0", type="qemu", instance="pve"}
+        values: '1x60'
+      - series: >-
+          pve_guest_info{id="qemu/211", name="k3s-worker-1", node="pve", tags="k3s;terraform;worker",
+          template="0", type="qemu", instance="pve2"}
+        values: '1x60'
+      - series: >-
+          pbs_snapshot_vm_last_timestamp{datastore="main", namespace="", backup_type="ct", vm_id="201",
+          vm_name="x", instance="pbs"}
+        values: '0x60'
+      - series: >-
+          pbs_snapshot_vm_last_timestamp{datastore="other", namespace="", backup_type="vm", vm_id="211",
+          vm_name="x", instance="pbs"}
+        values: '0x60'
+      - series: 'pbs_up{job="pbs-exporter", instance="pbs"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 31m
+        alertname: ProxmoxBackupMissing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              id: qemu/201
+              name: k3s-cp-1
+            exp_annotations:
+              summary: k3s VM k3s-cp-1 has no readable backup
+              description: >-
+                PBS has listed no finished backup of VM k3s-cp-1 (qemu/201) in datastore main
+                for 30 minutes. Either none was ever taken, or PBS cannot read the backup group:
+                check the backup disk first (docs/recovery.md, runbook D).
+          - exp_labels:
+              severity: critical
+              id: qemu/211
+              name: k3s-worker-1
+            exp_annotations:
+              summary: k3s VM k3s-worker-1 has no readable backup
+              description: >-
+                PBS has listed no finished backup of VM k3s-worker-1 (qemu/211) in datastore
+                main for 30 minutes. Either none was ever taken, or PBS cannot read the backup
+                group: check the backup disk first (docs/recovery.md, runbook D).
+
+  - name: a backup older than 26 hours fires after 30 more minutes, a newer one does not
+    interval: 1m
+    input_series:
+      - series: >-
+          pve_guest_info{id="qemu/201", name="k3s-cp-1", node="pve", tags="control-plane;k3s;terraform",
+          template="0", type="qemu", instance="pve"}
+        values: '1x1700'
+      - series: >-
+          pve_guest_info{id="qemu/201", name="k3s-cp-1", node="pve", tags="control-plane;k3s;terraform",
+          template="0", type="qemu", instance="pve2"}
+        values: '1x1700'
+      - series: >-
+          pve_guest_info{id="qemu/211", name="k3s-worker-1", node="pve", tags="k3s;terraform;worker",
+          template="0", type="qemu", instance="pve"}
+        values: '1x1700'
+      - series: >-
+          pve_guest_info{id="qemu/211", name="k3s-worker-1", node="pve", tags="k3s;terraform;worker",
+          template="0", type="qemu", instance="pve2"}
+        values: '1x1700'
+      - series: >-
+          pbs_snapshot_vm_last_timestamp{datastore="main", namespace="", backup_type="vm", vm_id="201",
+          vm_name="x", instance="pbs"}
+        values: '0x1700'
+      - series: >-
+          pbs_snapshot_vm_last_timestamp{datastore="main", namespace="", backup_type="vm", vm_id="211",
+          vm_name="x", instance="pbs"}
+        values: '0x1440 86400x260'
+      - series: 'pbs_up{job="pbs-exporter", instance="pbs"}'
+        values: '1x1700'
+    alert_rule_test:
+      - eval_time: 26h20m
+        alertname: ProxmoxBackupStale
+        exp_alerts: []
+      - eval_time: 27h
+        alertname: ProxmoxBackupStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              id: qemu/201
+              name: k3s-cp-1
+            exp_annotations:
+              summary: The newest backup of k3s VM k3s-cp-1 is 1d 3h 0m 0s old
+              description: >-
+                The daily backup of VM k3s-cp-1 (qemu/201) has not finished in the last 26
+                hours. Check the job "k3s VMs to PBS" (Datacenter, Backup) and its task log,
+                then run it by hand.
+      - eval_time: 27h
+        alertname: ProxmoxBackupMissing
+        exp_alerts: []
+
+  - name: an old backup of a VM without the tag k3s (the weekly template) raises nothing
+    interval: 1m
+    input_series:
+      - series: >-
+          pve_guest_info{id="qemu/201", name="k3s-cp-1", node="pve", tags="control-plane;k3s;terraform",
+          template="0", type="qemu", instance="pve"}
+        values: '1x1700'
+      - series: >-
+          pve_guest_info{id="qemu/201", name="k3s-cp-1", node="pve", tags="control-plane;k3s;terraform",
+          template="0", type="qemu", instance="pve2"}
+        values: '1x1700'
+      - series: >-
+          pbs_snapshot_vm_last_timestamp{datastore="main", namespace="", backup_type="vm", vm_id="201",
+          vm_name="x", instance="pbs"}
+        values: '0x1440 86400x260'
+      - series: >-
+          pbs_snapshot_vm_last_timestamp{datastore="main", namespace="", backup_type="vm", vm_id="9000",
+          vm_name="x", instance="pbs"}
+        values: '0x1700'
+      - series: 'pbs_up{job="pbs-exporter", instance="pbs"}'
+        values: '1x1700'
+    alert_rule_test:
+      - eval_time: 28h
+        alertname: ProxmoxBackupStale
+        exp_alerts: []
+
+  - name: PBS not answering fires once and does not report every backup as missing
+    interval: 1m
+    input_series:
+      - series: >-
+          pve_guest_info{id="qemu/201", name="k3s-cp-1", node="pve", tags="control-plane;k3s;terraform",
+          template="0", type="qemu", instance="pve"}
+        values: '1x60'
+      - series: >-
+          pve_guest_info{id="qemu/201", name="k3s-cp-1", node="pve", tags="control-plane;k3s;terraform",
+          template="0", type="qemu", instance="pve2"}
+        values: '1x60'
+      - series: >-
+          pve_guest_info{id="qemu/211", name="k3s-worker-1", node="pve", tags="k3s;terraform;worker",
+          template="0", type="qemu", instance="pve"}
+        values: '1x60'
+      - series: >-
+          pve_guest_info{id="qemu/211", name="k3s-worker-1", node="pve", tags="k3s;terraform;worker",
+          template="0", type="qemu", instance="pve2"}
+        values: '1x60'
+      - series: 'pbs_up{job="pbs-exporter", instance="pbs"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: ProxmoxBackupServerDown
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: ProxmoxBackupServerDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: No data from Proxmox Backup Server
+              description: >-
+                pbs-exporter has had no complete answer from PBS for 15 minutes, so missing and
+                old backups cannot be noticed. Check that VM 300 (pbs) runs, then the log of the
+                pbs-exporter pod in namespace monitoring: it names a refused token or
+                certificate.
+      - eval_time: 50m
+        alertname: ProxmoxBackupMissing
+        exp_alerts: []
+      - eval_time: 50m
+        alertname: ProxmoxBackupStale
+        exp_alerts: []
+
+  - name: an exporter that is gone fires too
+    interval: 1m
+    input_series:
+      - series: >-
+          pve_guest_info{id="qemu/201", name="k3s-cp-1", node="pve", tags="control-plane;k3s;terraform",
+          template="0", type="qemu", instance="pve"}
+        values: '1x60'
+      - series: >-
+          pve_guest_info{id="qemu/201", name="k3s-cp-1", node="pve", tags="control-plane;k3s;terraform",
+          template="0", type="qemu", instance="pve2"}
+        values: '1x60'
+      - series: 'up{job="other"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: ProxmoxBackupServerDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: No data from Proxmox Backup Server
+              description: >-
+                pbs-exporter has had no complete answer from PBS for 15 minutes, so missing and
+                old backups cannot be noticed. Check that VM 300 (pbs) runs, then the log of the
+                pbs-exporter pod in namespace monitoring: it names a refused token or
+                certificate.
+      - eval_time: 50m
+        alertname: ProxmoxBackupMissing
+        exp_alerts: []

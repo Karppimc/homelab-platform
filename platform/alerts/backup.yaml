@@ -1,0 +1,82 @@
+# Alerts on the VM backups in Proxmox Backup Server: a k3s VM without a readable
+# backup, with an old one, or PBS not answering. The backups come from pbs-exporter
+# (platform/pbs-exporter/), the list of VMs that must have one from pve-exporter:
+# the VMs tagged k3s, so a new node is covered without a change here. Whether a VM
+# is in a backup job at all is ProxmoxK3sVMNotBackedUp in proxmox.yaml.
+#
+# PBS leaves a backup group it cannot read out of its answers, so a missing series
+# is the signal, not a zero (seen 2026-12-19, #155). pbs_snapshot_vm_last_timestamp
+# counts finished backups only: a running or damaged one does not make a VM look
+# backed up. The exporters name a VM differently (qemu/201 and vm_id 201), hence
+# the label_replace.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: platform-backup
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: platform-alerts
+    app.kubernetes.io/part-of: platform
+    app.kubernetes.io/managed-by: argocd
+spec:
+  groups:
+    - name: platform-backup
+      rules:
+        # Only while PBS answers: when it does not, every backup is missing from
+        # the metrics, and ProxmoxBackupServerDown says so once
+        - alert: ProxmoxBackupMissing
+          expr: |
+            max by (id, name) (pve_guest_info{tags=~"(.*;)?k3s(;.*)?"})
+              unless on (id) label_replace(
+                pbs_snapshot_vm_last_timestamp{datastore="main", backup_type="vm"},
+                "id", "qemu/$1", "vm_id", "(.+)"
+              )
+              and on () (max(pbs_up) == 1)
+          for: 30m
+          labels:
+            severity: critical
+          annotations:
+            summary: k3s VM {{ $labels.name }} has no readable backup
+            description: >-
+              PBS has listed no finished backup of VM {{ $labels.name }} ({{ $labels.id }}) in
+              datastore main for 30 minutes. Either none was ever taken, or PBS cannot read
+              the backup group: check the backup disk first (docs/recovery.md, runbook D).
+
+        # The job runs daily at 02:30; 26 hours leaves room for a slow run. After the
+        # cluster has been off for longer than that, this fires until a backup has run
+        - alert: ProxmoxBackupStale
+          expr: |
+            (
+              time() - max by (id) (
+                label_replace(
+                  pbs_snapshot_vm_last_timestamp{datastore="main", backup_type="vm"},
+                  "id", "qemu/$1", "vm_id", "(.+)"
+                )
+              ) > 26 * 3600
+            )
+              * on (id) group_left (name)
+                max by (id, name) (pve_guest_info{tags=~"(.*;)?k3s(;.*)?"})
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: The newest backup of k3s VM {{ $labels.name }} is {{ $value | humanizeDuration }} old
+            description: >-
+              The daily backup of VM {{ $labels.name }} ({{ $labels.id }}) has not finished in
+              the last 26 hours. Check the job "k3s VMs to PBS" (Datacenter, Backup) and its
+              task log, then run it by hand.
+
+        # pbs_up is 0 when any request to PBS fails (server down, token, certificate);
+        # it is absent when the exporter itself is not scraped
+        - alert: ProxmoxBackupServerDown
+          expr: |
+            (max(pbs_up) or vector(0)) == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: No data from Proxmox Backup Server
+            description: >-
+              pbs-exporter has had no complete answer from PBS for 15 minutes, so missing and
+              old backups cannot be noticed. Check that VM 300 (pbs) runs, then the log of the
+              pbs-exporter pod in namespace monitoring: it names a refused token or certificate.
