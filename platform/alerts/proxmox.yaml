@@ -102,6 +102,26 @@ spec:
               been covered by any Proxmox backup job for an hour. Add it to the job
               "k3s VMs to PBS" (Datacenter, Backup).
 
+        # Every node reports the PBS storage, through every exporter instance, so
+        # the same ratio arrives up to four times: max() keeps one. A storage that
+        # is offline reports size 0, which would divide to +Inf: those are dropped
+        - alert: ProxmoxBackupDatastoreFilling
+          expr: |
+            max(
+              pve_disk_usage_bytes{id=~"storage/.+/pbs-main"}
+                / (pve_disk_size_bytes{id=~"storage/.+/pbs-main"} > 0)
+            ) > 0.8
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: The backup datastore is {{ $value | humanizePercentage }} full
+            description: >-
+              PBS storage pbs-main (datastore main on the USB disk in pve2) has been over
+              80 % full for an hour. Backups fail once it is full. Check the prune job
+              and garbage collection in PBS, or move to a larger disk (CLAUDE.md, "Replacing
+              the backup disk").
+
         # One node down fails only its own scrape (ProxmoxNodeDown covers that).
         # This fires when no scrape works: the exporter, its token or its
         # NetworkPolicy is broken, and every other rule in this group is blind
