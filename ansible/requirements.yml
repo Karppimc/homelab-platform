@@ -1,9 +1,18 @@
 ---
 # Collections the playbooks need. Install with:
 #   ansible-galaxy collection install -r requirements.yml
+#
+# They come from their GitHub repositories, pinned by the commit of the release
+# tag, not from Ansible Galaxy: Galaxy was breached in December 2026 (#162,
+# ADR 0052). A commit cannot be replaced under the same pin; a Galaxy version can.
+# To bump: git ls-remote --tags <url> <tag>. Use the commit on the "<tag>^{}"
+# line if there is one (an annotated tag's plain line is the tag object, not
+# the commit), otherwise the plain line.
 collections:
-  - name: kubernetes.core
-    version: 6.2.0
+  - name: https://github.com/ansible-collections/kubernetes.core.git
+    type: git
+    version: 6dadd062524d3f836a7753565e5b62c937c7d48e # 6.2.0
   # Local CA for cert-manager (bootstrap-secrets.yml)
-  - name: community.crypto
-    version: 3.0.5
+  - name: https://github.com/ansible-collections/community.crypto.git
+    type: git
+    version: 87096afa074681849ff725cf1aedb36665b67aa7 # 3.0.5

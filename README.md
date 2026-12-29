@@ -456,6 +456,7 @@ Every significant decision is an architecture decision record in [`docs/adr/`](d
 - [0028. Policy exceptions are narrow and live in one namespace](docs/adr/0028-policy-exceptions-are-narrow-and-live-in-one-namespace.md)
 - [0029. Admission fails closed](docs/adr/0029-admission-fails-closed.md)
 - [0030. Policies are CEL ValidatingPolicies](docs/adr/0030-policies-are-cel-validatingpolicies.md)
+- [0052. Ansible collections are installed from GitHub pinned by commit, not from Galaxy](docs/adr/0052-ansible-collections-are-installed-from-github-pinned-by-comm.md)
 
 **What the platform offers to teams**
 
