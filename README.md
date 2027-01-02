@@ -161,7 +161,7 @@ $ make help
   check-service-chart    Render the service chart, schema negatives and policies
   test-policies          kyverno test for every policy
   check-alert-rules      promtool check and unit tests for platform/alerts
-  check-alertmanager     amtool check of the config and the Discord messages
+  check-alertmanager     amtool check of the config, the routes and the Discord messages
   check-chart-policies   Render every chart Argo CD deploys and apply the policies
   docs                   Build the documentation site with --strict
 ```
@@ -373,10 +373,15 @@ The platform's own rules are tested like the policies: `tests/alerts/` has `prom
 
 | Alerts | Receiver |
 |---|---|
-| `Watchdog` (always firing, proves the pipeline works), `InfoInhibitor`, everything with `severity: info` | Nowhere |
+| `Watchdog` (always firing, proves the pipeline works) | Healthchecks.io, every 5 to 6 minutes |
+| `InfoInhibitor`, everything with `severity: info` | Nowhere |
 | Everything else, grouped by alert name and namespace, repeated every 12 hours while firing, with a message when resolved | Discord |
 
 Before this, every alert went to a receiver called `null`: the rules fired and nobody heard them.
+
+**When alerting itself stops**
+
+Alerts cannot report that alerting is down. That happened in December 2026: the node that runs Prometheus was suspended for three days and nothing was sent. So `Watchdog` works as a dead man's switch: Alertmanager sends it to an external service, [Healthchecks.io](https://healthchecks.io), which mails the owner 20 minutes after the last ping. This covers a stopped Prometheus or Alertmanager, a lost node or cluster, and a power or internet outage. When messages to Discord fail, Alertmanager holds the ping back, so a dead channel is reported by mail too ([ADR 0054](docs/adr/0054-healthchecks-io-notices-when-alerting-stops.md)).
 
 **What a message looks like**
 
@@ -481,6 +486,7 @@ Every significant decision is an architecture decision record in [`docs/adr/`](d
 - [0044. Ingress certificates come from a local CA](docs/adr/0044-ingress-certificates-come-from-a-local-ca.md)
 - [0045. Alerts go to one Discord channel](docs/adr/0045-alerts-go-to-one-discord-channel.md)
 - [0053. natrontech/pbs-exporter reports the PBS backups to Prometheus](docs/adr/0053-natrontech-pbs-exporter-reports-the-pbs-backups-to-prometheu.md)
+- [0054. Healthchecks.io notices when alerting stops](docs/adr/0054-healthchecks-io-notices-when-alerting-stops.md)
 
 **Backups and recovery**
 

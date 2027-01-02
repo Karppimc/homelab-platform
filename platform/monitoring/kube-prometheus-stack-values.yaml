@@ -62,9 +62,37 @@ prometheus:
 
 alertmanager:
   # Everything goes to one Discord channel, except the alerts that exist only for
-  # machines: Watchdog (always firing, proves the pipeline is alive), InfoInhibitor
-  # and info-level alerts. The chart's default inhibit rules stay in place
+  # machines: InfoInhibitor and info-level alerts go nowhere, and Watchdog (always
+  # firing) goes to an external dead man's switch. Healthchecks.io expects a ping
+  # every 10 minutes and mails the owner 10 minutes after a missed one, so it
+  # notices when Prometheus, Alertmanager or the whole cluster is down (ADR 0054)
   config:
+    # Setting this list replaces the chart's: the first four are its defaults
+    inhibit_rules:
+      - source_matchers:
+          - severity = critical
+        target_matchers:
+          - severity =~ "warning|info"
+        equal: [namespace, alertname]
+      - source_matchers:
+          - severity = warning
+        target_matchers:
+          - severity = info
+        equal: [namespace, alertname]
+      - source_matchers:
+          - alertname = InfoInhibitor
+        target_matchers:
+          - severity = info
+        equal: [namespace]
+      - target_matchers:
+          - alertname = InfoInhibitor
+      # A dead Discord channel cannot report itself. Holding back the heartbeat
+      # makes Healthchecks.io report it by mail
+      - source_matchers:
+          - alertname = AlertmanagerFailedToSendAlerts
+          - integration = discord
+        target_matchers:
+          - alertname = Watchdog
     route:
       receiver: discord
       group_by: [alertname, namespace]
@@ -72,14 +100,29 @@ alertmanager:
       group_interval: 5m
       repeat_interval: 12h
       routes:
+        # One ping every 5 to 6 minutes: the repeat interval is checked once per
+        # group interval
+        - receiver: heartbeat
+          matchers:
+            - alertname = Watchdog
+          group_wait: 0s
+          group_interval: 1m
+          repeat_interval: 5m
         - receiver: "null"
           matchers:
-            - alertname =~ "Watchdog|InfoInhibitor"
+            - alertname = InfoInhibitor
         - receiver: "null"
           matchers:
             - severity = "info"
     receivers:
       - name: "null"
+      - name: heartbeat
+        webhook_configs:
+          # The ping URL is a secret, created like the Discord webhook URL below
+          - url_file: /etc/alertmanager/secrets/alertmanager-heartbeat/ping-url
+            # When Prometheus stops, Alertmanager resolves Watchdog. That message
+            # would count as one more healthy ping
+            send_resolved: false
       - name: discord
         discord_configs:
           # The webhook URL is a secret: it comes from the Secret mounted below,
@@ -153,9 +196,10 @@ alertmanager:
       {{- end }}
   alertmanagerSpec:
     # Mounted at /etc/alertmanager/secrets/<name>/. Alertmanager does not start
-    # without it: run bootstrap-secrets.yml before the first sync
+    # without them: run bootstrap-secrets.yml before the first sync
     secrets:
       - alertmanager-discord
+      - alertmanager-heartbeat
     # Same as for Prometheus: the standard labels on the operator-made pods
     podMetadata:
       labels:

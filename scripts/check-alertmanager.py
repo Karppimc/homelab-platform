@@ -12,7 +12,10 @@ out as Alertmanager would see them and runs:
    operator's update of the StatefulSet is denied, or Alertmanager starts
    without its webhook URL and sends nothing,
 2. `amtool check-config`, with a placeholder for the webhook URL file,
-3. `amtool template render` of the Discord receiver's title and message for
+3. `amtool config routes test` for the alerts in ROUTES: each reaches the
+   receiver it is meant for. The heartbeat receiver must not send resolved
+   notifications: a stopped Prometheus would look like a healthy ping,
+4. `amtool template render` of the Discord receiver's title and message for
    every case in tests/alertmanager/*.json (Alertmanager's notification data),
    compared with <case>.title.txt and <case>.message.txt next to it.
 
@@ -41,6 +44,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 VALUES = REPO_ROOT / "platform/monitoring/kube-prometheus-stack-values.yaml"
 CASES = REPO_ROOT / "tests/alertmanager"
 LIMITS = {"title": 256, "message": 4096}
+ROUTES = [
+    ({"alertname": "Watchdog", "severity": "none"}, "heartbeat"),
+    ({"alertname": "InfoInhibitor", "severity": "none"}, "null"),
+    ({"alertname": "CPUThrottlingHigh", "severity": "info"}, "null"),
+    ({"alertname": "KubePodCrashLooping", "severity": "warning"}, "discord"),
+    ({"alertname": "ProxmoxNodeDown", "severity": "critical"}, "discord"),
+    ({"alertname": "AlertmanagerFailedToSendAlerts", "severity": "warning", "integration": "discord"}, "discord"),
+]
 
 
 def fail(message):
@@ -63,6 +74,27 @@ def check_spec(config, spec):
     if not labels.get("app.kubernetes.io/part-of"):
         problems.append("alertmanagerSpec.podMetadata.labels needs app.kubernetes.io/part-of "
                         "(require-standard-labels)")
+    return problems
+
+
+def check_routes(amtool, config, config_file):
+    """Every alert in ROUTES reaches its receiver, and the heartbeat stops when Watchdog does."""
+    problems = []
+    for labels, expected in ROUTES:
+        result = subprocess.run(
+            [amtool, "config", "routes", "test", f"--config.file={config_file}",
+             *(f"{key}={value}" for key, value in labels.items())],
+            capture_output=True, text=True, check=False)
+        got = result.stdout.strip()
+        if result.returncode != 0 or got != expected:
+            problems.append(f"{labels['alertname']}: expected receiver {expected}, got {got or result.stderr.strip()}")
+        else:
+            print(f"{labels['alertname']} ({labels['severity']}): {got}")
+    heartbeat = [c for r in config["receivers"] if r["name"] == "heartbeat" for c in r.get("webhook_configs") or []]
+    if len(heartbeat) != 1:
+        problems.append(f"the heartbeat receiver needs exactly one webhook_configs entry, found {len(heartbeat)}")
+    elif heartbeat[0].get("send_resolved") is not False:
+        problems.append("the heartbeat receiver needs send_resolved: false (a resolved Watchdog would be a healthy ping)")
     return problems
 
 
@@ -121,6 +153,13 @@ def main():
         print((check.stdout + check.stderr).strip())
         if check.returncode != 0:
             fail("amtool check-config failed")
+
+        print("=== routes")
+        problems = check_routes(amtool, config, work / "alertmanager.yaml")
+        for problem in problems:
+            print(problem)
+        if problems:
+            fail("an alert does not reach the receiver it is meant for")
 
         print("=== Discord messages")
         failed = False

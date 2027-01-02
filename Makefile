@@ -109,7 +109,7 @@ check-alert-rules: ## promtool check and unit tests for platform/alerts
 	@$(call need,promtool,PROMETHEUS_VERSION)
 	scripts/check-alert-rules.py
 
-check-alertmanager: ## amtool check of the config and the Discord messages
+check-alertmanager: ## amtool check of the config, the routes and the Discord messages
 	@$(call need,amtool,ALERTMANAGER_VERSION)
 	scripts/check-alertmanager.py
 

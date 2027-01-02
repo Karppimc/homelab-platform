@@ -21,7 +21,7 @@ Metrics, dashboards and alerting come from kube-prometheus-stack, version pinned
 ## Consequences
 
 - Default dashboards and rules from day one; platform rules add to them (`platform/alerts/`).
-- It is the largest memory user on the workers, and Prometheus's local volume pins it to one node: when that node went down (December 2026), alerting went with it ({i(140)}).
+- It is the largest memory user on the workers, and Prometheus's local volume pins it to one node: when that node went down (December 2026), alerting went with it. An external dead man's switch now notices that ([ADR 0054](0054-healthchecks-io-notices-when-alerting-stops.md)).
 
 ## Sources
 

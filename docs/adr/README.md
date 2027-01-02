@@ -57,3 +57,4 @@ One record per decision that shaped this repo: the context, the options consider
 | 0051 | [New k3s VMs' host keys are verified through the guest agent](0051-new-k3s-vms-host-keys-are-verified-through-the-guest-agent.md) | Accepted | 2026-12-19 |
 | 0052 | [Ansible collections are installed from GitHub pinned by commit, not from Galaxy](0052-ansible-collections-are-installed-from-github-pinned-by-comm.md) | Accepted | 2026-12-29 |
 | 0053 | [natrontech/pbs-exporter reports the PBS backups to Prometheus](0053-natrontech-pbs-exporter-reports-the-pbs-backups-to-prometheu.md) | Accepted | 2026-12-29 |
+| 0054 | [Healthchecks.io notices when alerting stops](0054-healthchecks-io-notices-when-alerting-stops.md) | Accepted | 2027-01-02 |
