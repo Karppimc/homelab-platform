@@ -36,7 +36,12 @@ catalog_ref=$(pin CRD_CATALOG_REF)
 native="https://raw.githubusercontent.com/yannh/kubernetes-json-schema/${schema_ref}/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json"
 crds="https://raw.githubusercontent.com/datreeio/CRDs-catalog/${catalog_ref}/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
 
+# The CRD catalog comes first: kubeconform asks the locations in order and takes
+# the first schema it finds, so native first costs a 404 for every custom
+# resource. Fewer requests leave fewer downloads that can fail in CI (#168). The
+# catalog has no built-in API groups, so it cannot shadow a native schema.
+
 # Show the command, and with it the pinned locations, in the CI log
 set -x
 exec kubeconform -strict -summary -kubernetes-version "${schema_version}" \
-  -schema-location "${native}" -schema-location "${crds}" "$@"
+  -schema-location "${crds}" -schema-location "${native}" "$@"
