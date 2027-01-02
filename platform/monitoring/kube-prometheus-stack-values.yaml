@@ -237,6 +237,39 @@ prometheusOperator:
       memory: 256Mi
 
 kube-state-metrics:
+  # Kyverno's own metrics count evaluations; what violates a policy right now is only
+  # in its PolicyReports. One series per resource and policy:
+  # kyverno_policy_report_result{policy, result, resource_namespace, resource_kind, resource_name}
+  rbac:
+    extraRules:
+      - apiGroups: [wgpolicyk8s.io]
+        resources: [policyreports]
+        verbs: [list, watch]
+  customResourceState:
+    enabled: true
+    config:
+      kind: CustomResourceStateMetrics
+      spec:
+        resources:
+          - groupVersionKind:
+              group: wgpolicyk8s.io
+              version: v1alpha2
+              kind: PolicyReport
+            metricNamePrefix: kyverno_policy_report
+            labelsFromPath:
+              resource_namespace: [metadata, namespace]
+              resource_kind: [scope, kind]
+              resource_name: [scope, name]
+            metrics:
+              - name: result
+                help: Current result of a policy for a resource, from its PolicyReport
+                each:
+                  type: Info
+                  info:
+                    path: [results]
+                    labelsFromPath:
+                      policy: [policy]
+                      result: [result]
   resources:
     requests:
       cpu: 10m
@@ -297,6 +330,14 @@ grafana:
           - grafana.home.arpa
   # Sidecars load dashboards and data sources from ConfigMaps
   sidecar:
+    dashboards:
+      # The ConfigMap's annotation names the Grafana folder (platform/dashboards/ uses
+      # "Platform"); without it, as in the charts' own, the dashboard is at the root
+      folderAnnotation: grafana_folder
+      provider:
+        foldersFromFilesStructure: true
+        # Chart default, set here because it is a rule: dashboards change through git
+        allowUiUpdates: false
     resources:
       requests:
         cpu: 10m

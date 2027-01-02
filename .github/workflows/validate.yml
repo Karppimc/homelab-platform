@@ -41,6 +41,9 @@ env:
   # as the Alertmanager in the cluster
   ALERTMANAGER_VERSION: 0.34.1
   ALERTMANAGER_SHA256: 265b9d1e55ef0d5306a436018af6d2b686c2ce051f03d968f7464ecb1372a7e8
+  # kubectl renders the dashboards' kustomization; same version as the cluster
+  KUBECTL_VERSION: v1.36.5
+  KUBECTL_SHA256: 33bc88a24c3b09cf55bfd59e6ca977881b61fc3f25ab65bc80c65b430248648e
   KUBECONFORM_VERSION: v0.8.0
   KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
   # Schemas of the native Kubernetes resources come from
@@ -115,7 +118,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Install PyYAML
         run: pip install "PyYAML==${PYYAML_VERSION}"
-      - name: Install kyverno, kubeconform, helm, promtool and amtool
+      - name: Install kyverno, kubeconform, kubectl, helm, promtool and amtool
         working-directory: ${{ runner.temp }}
         run: |
           curl -fsSLo helm.tar.gz \
@@ -128,7 +131,10 @@ jobs:
             "https://github.com/kyverno/kyverno/releases/download/${KYVERNO_VERSION}/kyverno-cli_${KYVERNO_VERSION}_linux_x86_64.tar.gz"
           curl -fsSLo kubeconform.tar.gz \
             "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          curl -fsSLo kubectl \
+            "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
           sha256sum -c - <<EOF
+          ${KUBECTL_SHA256}  kubectl
           ${KYVERNO_SHA256}  kyverno.tar.gz
           ${KUBECONFORM_SHA256}  kubeconform.tar.gz
           ${HELM_SHA256}  helm.tar.gz
@@ -136,6 +142,7 @@ jobs:
           ${ALERTMANAGER_SHA256}  alertmanager.tar.gz
           EOF
           mkdir -p "${RUNNER_TEMP}/bin"
+          install -m 0755 kubectl "${RUNNER_TEMP}/bin/kubectl"
           tar -xzf kyverno.tar.gz -C "${RUNNER_TEMP}/bin" kyverno
           tar -xzf kubeconform.tar.gz -C "${RUNNER_TEMP}/bin" kubeconform
           tar -xzf helm.tar.gz -C "${RUNNER_TEMP}/bin" --strip-components=1 linux-amd64/helm
@@ -171,6 +178,10 @@ jobs:
       # Fetches the charts from their public Helm repositories
       - name: chart policies
         run: make check-chart-policies
+      # A panel with a wrong data source or query is just empty, and Grafana skips
+      # a broken dashboard with only a line in its log
+      - name: dashboards
+        run: make check-dashboards
 
   # The documentation site must build without warnings (broken links, missing
   # pages); .github/workflows/pages.yml publishes it from main

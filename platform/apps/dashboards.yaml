@@ -1,0 +1,29 @@
+# The platform's Grafana dashboards: JSON files that Kustomize turns into ConfigMaps
+# for Grafana's sidecar.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: dashboards
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/karppimc/homelab-platform.git
+    targetRevision: main
+    path: platform/dashboards
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      # A dashboard can outgrow the annotation that client-side apply stores it in (256 KiB)
+      - ServerSideApply=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m

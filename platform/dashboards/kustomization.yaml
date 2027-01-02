@@ -1,0 +1,25 @@
+# Grafana dashboards of the platform. Each JSON file becomes a ConfigMap with the
+# label that Grafana's sidecar looks for; the annotation is the folder in Grafana.
+# A new dashboard is a JSON file here and an entry below (checked in CI by
+# scripts/check-dashboards.py).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+configMapGenerator:
+  - name: dashboard-k3s-cluster
+    files: [platform-k3s-cluster.json]
+  - name: dashboard-kyverno-policy-reports
+    files: [platform-kyverno-policy-reports.json]
+  - name: dashboard-proxmox-hosts
+    files: [platform-proxmox-hosts.json]
+generatorOptions:
+  # Nothing mounts the ConfigMaps, the sidecar watches them: a hash in the name
+  # would only leave an old copy behind until Argo CD prunes it
+  disableNameSuffixHash: true
+  labels:
+    grafana_dashboard: "1"
+    app.kubernetes.io/name: platform-dashboards
+    app.kubernetes.io/part-of: platform
+    app.kubernetes.io/managed-by: argocd
+  annotations:
+    grafana_folder: Platform

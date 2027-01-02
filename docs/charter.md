@@ -22,7 +22,7 @@ The platform team runs a platform that lets a team ship and operate a service **
 | Deployment | A service chart that renders a Deployment, Service, ServiceMonitor and an optional HTTPS Ingress that pass every policy | `platform/service-chart` |
 | Starting point | A service template with code, Dockerfile and CI with image scanning, and a running reference service | [service-template](https://github.com/Karppimc/service-template), [reference-service](https://github.com/Karppimc/reference-service) |
 | Guardrails | Policies that deny containers without memory limits, `latest` image tags, containers running as root and workloads without the standard labels | `platform/policies` |
-| Observability | Metrics scraped from any ServiceMonitor, logs from every pod in Loki, dashboards in Grafana, platform alerts in Discord | `platform/monitoring`, `platform/alerts` |
+| Observability | Metrics scraped from any ServiceMonitor, logs from every pod in Loki, dashboards in Grafana, platform alerts in Discord | `platform/monitoring`, `platform/dashboards`, `platform/alerts` |
 | TLS | Certificates for `*.home.arpa` from the platform's CA, renewed by cert-manager | `platform/cert-manager-issuers` |
 | Backups | Nightly backups of the cluster's VMs, which include every namespace's volumes; a tested control-plane restore | [Recovery](recovery.md) |
 | Workflow | The golden-path plugin: issues, branches, reviews and pull requests the same way in every repository | [golden-path](https://github.com/Karppimc/golden-path) |

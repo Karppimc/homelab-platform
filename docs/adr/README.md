@@ -58,3 +58,4 @@ One record per decision that shaped this repo: the context, the options consider
 | 0052 | [Ansible collections are installed from GitHub pinned by commit, not from Galaxy](0052-ansible-collections-are-installed-from-github-pinned-by-comm.md) | Accepted | 2026-12-29 |
 | 0053 | [natrontech/pbs-exporter reports the PBS backups to Prometheus](0053-natrontech-pbs-exporter-reports-the-pbs-backups-to-prometheu.md) | Accepted | 2026-12-29 |
 | 0054 | [Healthchecks.io notices when alerting stops](0054-healthchecks-io-notices-when-alerting-stops.md) | Accepted | 2027-01-02 |
+| 0055 | [Grafana dashboards are plain JSON in git](0055-grafana-dashboards-are-plain-json-in-git.md) | Accepted | 2027-01-02 |
