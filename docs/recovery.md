@@ -78,7 +78,7 @@ Nothing in the cluster depends on the workstation, but every change does.
 
 ## Runbook D: the backup disk dropped off the USB bus
 
-Seen on 2026-12-19 (#155): the USB hub between `pve2` and the backup disk dropped for a few seconds, and the disk came back under a new device name (`sdc` became `sdb`). The PBS VM's data disk, the LV `usb-backup/vm-300-disk-0`, kept pointing at the old device, so every read inside PBS failed. Nothing alerted then; since #159 `ProxmoxBackupMissing` fires when PBS has not listed a k3s VM's backups for 30 minutes. The signs:
+Seen on 2026-12-19 (#155): the USB hub between `pve2` and the backup disk dropped for a few seconds, and the disk came back under a new device name (`sdc` became `sdb`). The PBS VM's data disk, the LV `usb-backup/vm-300-disk-0`, kept pointing at the old device, so every read inside PBS failed. Nothing alerted then; since #159 `ProxmoxBackupMissing` fires when PBS has not listed a k3s VM's backups for 30 minutes, and since #91 `DiskMissing` when the disk is gone or has a new device name. The signs:
 
 - `vzdump` fails with `Input/output error (os error 5)` on `.../owner` or `index.json.blob`
 - PBS hides the groups it cannot read: they disappear from `pvesm list pbs-main` and from the PBS UI, although the backups are still on the disk

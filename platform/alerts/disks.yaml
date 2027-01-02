@@ -1,0 +1,118 @@
+# Alerts on the disks of the Proxmox hosts, the USB backup disk included. The SMART
+# data comes from smartctl-exporter on the hosts (Ansible role proxmox_host, scraped
+# by platform/proxmox-hosts/). The scrape's instance is the Proxmox node and becomes
+# the label node.
+#
+# One exporter that does not answer is covered by the chart's TargetDown.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: platform-disks
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: platform-alerts
+    app.kubernetes.io/part-of: platform
+    app.kubernetes.io/managed-by: argocd
+spec:
+  groups:
+    - name: platform-disks
+      rules:
+        # The disk's own verdict: it expects to fail soon
+        - alert: DiskSmartFailed
+          expr: |
+            max by (node, device) (
+              label_replace(smartctl_device_smart_status, "node", "$1", "instance", "(.+)")
+            ) == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: Disk {{ $labels.device }} on {{ $labels.node }} reports that it is failing
+            description: >-
+              The SMART self-assessment of /dev/{{ $labels.device }} on node {{ $labels.node }}
+              has failed. Check that the backups are fresh, then replace the disk. Details:
+              `smartctl -a /dev/{{ $labels.device }}` on the node.
+
+        # By device name as well: a USB disk that drops off the bus can come back within
+        # seconds under another name, and what was using it keeps failing on the old one
+        # (seen 2026-12-19, #155). The exporter looks for disks every 10 minutes, so this
+        # fires 15 to 25 minutes later. It stops within a day, also after a planned
+        # swap or when a reboot has changed the names
+        - alert: DiskMissing
+          expr: |
+            group by (node, device, model_name) (
+              label_replace(
+                (
+                  group by (instance, device, model_name) (max_over_time(smartctl_device[1d]))
+                    unless group by (instance, device, model_name) (smartctl_device)
+                )
+                  and on (instance) (up{job="smartctl-exporter"} == 1),
+                "node", "$1", "instance", "(.+)"
+              )
+            )
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: Disk {{ $labels.device }} is gone from {{ $labels.node }}
+            description: >-
+              Node {{ $labels.node }} had /dev/{{ $labels.device }} ({{ $labels.model_name }}) within
+              the last day and does not see it under that name any more: it has failed, was
+              unplugged, or came back under another name. Check `lsblk` on the node. For the
+              backup disk follow docs/recovery.md, runbook D.
+
+        # Growth, not the count: the SanDisk SSD in pve2 always reports 100 reallocated
+        # sectors and is healthy. Attributes: 5 and 196 reallocated, 187 and 198
+        # uncorrectable, 197 waiting to be reallocated
+        - alert: DiskSectorErrorsIncreasing
+          expr: |
+            max by (node, device, attribute_name) (
+              label_replace(
+                smartctl_device_attribute{attribute_value_type="raw", attribute_id=~"5|187|196|197|198"}
+                  - min_over_time(
+                    smartctl_device_attribute{attribute_value_type="raw", attribute_id=~"5|187|196|197|198"}[1d]
+                  ),
+                "node", "$1", "instance", "(.+)"
+              )
+            ) > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Disk {{ $labels.device }} on {{ $labels.node }} has new bad sectors
+            description: >-
+              {{ $labels.attribute_name }} of /dev/{{ $labels.device }} on node
+              {{ $labels.node }} has grown by {{ $value }} within a day. A single event can be
+              harmless, continued growth means that the disk is wearing out: check the backups
+              and plan a replacement.
+
+        # The SSDs and the HDD run at 33-38 degrees (January 2027). 55 is far
+        # enough from that to mean a stopped fan or a blocked vent
+        - alert: DiskTemperatureHigh
+          expr: |
+            max by (node, device) (
+              label_replace(
+                smartctl_device_temperature{temperature_type="current"}, "node", "$1", "instance", "(.+)"
+              )
+            ) > 55
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: Disk {{ $labels.device }} on {{ $labels.node }} is {{ $value }} °C
+            description: >-
+              /dev/{{ $labels.device }} on node {{ $labels.node }} has been over 55 °C for 30
+              minutes. Check the host's fan and airflow.
+
+        - alert: DiskMetricsMissing
+          expr: |
+            (max(up{job="smartctl-exporter"}) or vector(0)) == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: No SMART data from any Proxmox host
+            description: >-
+              Prometheus has had no answer from smartctl-exporter on either node for 15 minutes,
+              so the disk alerts cannot fire. Check the service smartctl-exporter on the nodes
+              and the ScrapeConfig in platform/proxmox-hosts/.

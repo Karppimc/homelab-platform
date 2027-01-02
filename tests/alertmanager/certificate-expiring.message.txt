@@ -1,0 +1,3 @@
+**Certificate grafana-tls expires soon**
+monitoring/grafana-tls has 13d 23h 30m 0s left and should have been renewed already. Check `kubectl -n monitoring describe certificate grafana-tls` and the log of cert-manager.
+`namespace=monitoring` `name=grafana-tls` · warning · since 2027-01-02 18:30 UTC

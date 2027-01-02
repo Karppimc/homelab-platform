@@ -1,0 +1,36 @@
+{
+  "receiver": "discord",
+  "status": "firing",
+  "externalURL": "http://kube-prometheus-stack-alertmanager.monitoring:9093",
+  "groupLabels": {
+    "alertname": "DiskMissing"
+  },
+  "commonLabels": {
+    "alertname": "DiskMissing",
+    "severity": "critical",
+    "node": "pve2",
+    "device": "sdb",
+    "model_name": "WDC WD10S21X-24R1BT0-SSHD-8GB"
+  },
+  "commonAnnotations": {},
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "DiskMissing",
+        "severity": "critical",
+        "node": "pve2",
+        "device": "sdb",
+        "model_name": "WDC WD10S21X-24R1BT0-SSHD-8GB"
+      },
+      "annotations": {
+        "summary": "Disk sdb is gone from pve2",
+        "description": "Node pve2 had /dev/sdb (WDC WD10S21X-24R1BT0-SSHD-8GB) within the last day and does not see it under that name any more: it has failed, was unplugged, or came back under another name. Check `lsblk` on the node. For the backup disk follow docs/recovery.md, runbook D."
+      },
+      "startsAt": "2027-01-02T18:30:00Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://kube-prometheus-stack-prometheus.monitoring:9090/graph",
+      "fingerprint": "DiskMissing"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "receiver": "discord",
+  "status": "firing",
+  "externalURL": "http://kube-prometheus-stack-alertmanager.monitoring:9093",
+  "groupLabels": {
+    "alertname": "CertificateExpiringSoon",
+    "namespace": "monitoring"
+  },
+  "commonLabels": {
+    "alertname": "CertificateExpiringSoon",
+    "severity": "warning",
+    "namespace": "monitoring",
+    "name": "grafana-tls"
+  },
+  "commonAnnotations": {},
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "CertificateExpiringSoon",
+        "severity": "warning",
+        "namespace": "monitoring",
+        "name": "grafana-tls"
+      },
+      "annotations": {
+        "summary": "Certificate grafana-tls expires soon",
+        "description": "monitoring/grafana-tls has 13d 23h 30m 0s left and should have been renewed already. Check `kubectl -n monitoring describe certificate grafana-tls` and the log of cert-manager."
+      },
+      "startsAt": "2027-01-02T18:30:00Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://kube-prometheus-stack-prometheus.monitoring:9090/graph",
+      "fingerprint": "CertificateExpiringSoon"
+    }
+  ]
+}

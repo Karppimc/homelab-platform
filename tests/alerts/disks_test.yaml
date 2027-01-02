@@ -1,0 +1,270 @@
+# Unit tests for platform/alerts/disks.yaml, run by scripts/check-alert-rules.py
+# (promtool test rules). rules/disks.yaml is extracted from the PrometheusRule.
+#
+# The SanDisk SSD stands for a healthy disk with a constant 100 reallocated sectors,
+# the WDC disk for the USB backup disk.
+rule_files:
+  - rules/disks.yaml
+evaluation_interval: 1m
+
+tests:
+  - name: healthy disks raise nothing, a constant count of reallocated sectors included
+    interval: 1m
+    input_series:
+      - series: smartctl_device_smart_status{device="sda", instance="pve2", job="smartctl-exporter"}
+        values: 1x120
+      - series: >-
+          smartctl_device{device="sda", instance="pve2", job="smartctl-exporter", model_name="SanDisk
+          SD7SB2Q512G1001", serial_number="x"}
+        values: 1x120
+      - series: >-
+          smartctl_device_attribute{attribute_id="5", attribute_name="Reallocated_Sector_Ct",
+          attribute_value_type="raw", device="sda", instance="pve2", job="smartctl-exporter"}
+        values: 100x120
+      - series: >-
+          smartctl_device_temperature{device="sda", instance="pve2", job="smartctl-exporter",
+          temperature_type="current"}
+        values: 37x120
+      - series: up{job="smartctl-exporter", instance="pve2"}
+        values: 1x120
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: DiskSmartFailed
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: DiskMissing
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: DiskSectorErrorsIncreasing
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: DiskTemperatureHigh
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: DiskMetricsMissing
+        exp_alerts: []
+
+  - name: a disk that reports its own failure fires after 5 minutes, for that disk only
+    interval: 1m
+    input_series:
+      - series: smartctl_device_smart_status{device="sda", instance="pve2", job="smartctl-exporter"}
+        values: 1x60
+      - series: smartctl_device_smart_status{device="sdb", instance="pve2", job="smartctl-exporter"}
+        values: 1x9 0x50
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: DiskSmartFailed
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: DiskSmartFailed
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              node: pve2
+              device: sdb
+            exp_annotations:
+              summary: Disk sdb on pve2 reports that it is failing
+              description: >-
+                The SMART self-assessment of /dev/sdb on node pve2 has failed. Check
+                that the backups are fresh, then replace the disk. Details: `smartctl
+                -a /dev/sdb` on the node.
+
+  - name: >-
+      the USB disk drops off the bus: fires after 15 minutes and stops a day after the
+      disk was last seen
+    interval: 5m
+    input_series:
+      - series: >-
+          smartctl_device{device="sda", instance="pve2", job="smartctl-exporter", model_name="SanDisk
+          SD7SB2Q512G1001", serial_number="x"}
+        values: 1x400
+      - series: >-
+          smartctl_device{device="sdb", instance="pve2", job="smartctl-exporter", model_name="WDC
+          WD10S21X-24R1BT0-SSHD-8GB", serial_number="x"}
+        values: 1x6 _x394
+      - series: up{job="smartctl-exporter", instance="pve2"}
+        values: 1x400
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: DiskMissing
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: DiskMissing
+        exp_alerts: &id001
+          - exp_labels:
+              severity: critical
+              node: pve2
+              device: sdb
+              model_name: WDC WD10S21X-24R1BT0-SSHD-8GB
+            exp_annotations:
+              summary: Disk sdb is gone from pve2
+              description: >-
+                Node pve2 had /dev/sdb (WDC WD10S21X-24R1BT0-SSHD-8GB) within the last
+                day and does not see it under that name any more: it has failed, was
+                unplugged, or came back under another name. Check `lsblk` on the node.
+                For the backup disk follow docs/recovery.md, runbook D.
+      - eval_time: 26h
+        alertname: DiskMissing
+        exp_alerts: []
+
+  - name: >-
+      the USB disk comes back under another name: the old name fires, as it did not
+      on 2026-12-19
+    interval: 1m
+    input_series:
+      - series: >-
+          smartctl_device{device="sdb", instance="pve2", job="smartctl-exporter", model_name="WDC
+          WD10S21X-24R1BT0-SSHD-8GB", serial_number="x"}
+        values: 1x10 _x50
+      - series: >-
+          smartctl_device{device="sdc", instance="pve2", job="smartctl-exporter", model_name="WDC
+          WD10S21X-24R1BT0-SSHD-8GB", serial_number="x"}
+        values: _x12 1x48
+      - series: up{job="smartctl-exporter", instance="pve2"}
+        values: 1x60
+    alert_rule_test:
+      - eval_time: 24m
+        alertname: DiskMissing
+        exp_alerts: []
+      - eval_time: 50m
+        alertname: DiskMissing
+        exp_alerts: *id001
+
+  - name: a host that does not answer has no missing disks, TargetDown reports it
+    interval: 1m
+    input_series:
+      - series: >-
+          smartctl_device{device="sda", instance="pve2", job="smartctl-exporter", model_name="SanDisk
+          SD7SB2Q512G1001", serial_number="x"}
+        values: 1x10 _x50
+      - series: up{job="smartctl-exporter", instance="pve2"}
+        values: 1x10 0x49
+      - series: up{job="smartctl-exporter", instance="pve"}
+        values: 1x60
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: DiskMissing
+        exp_alerts: []
+      - eval_time: 50m
+        alertname: DiskMetricsMissing
+        exp_alerts: []
+
+  - name: new pending sectors fire, and stop a day later when the count has stayed the
+      same
+    interval: 5m
+    input_series:
+      - series: >-
+          smartctl_device_attribute{attribute_id="197", attribute_name="Current_Pending_Sector",
+          attribute_value_type="raw", device="sdb", instance="pve2", job="smartctl-exporter"}
+        values: 0x12 3x388
+      - series: >-
+          smartctl_device_attribute{attribute_id="197", attribute_name="Current_Pending_Sector",
+          attribute_value_type="value", device="sdb", instance="pve2", job="smartctl-exporter"}
+        values: 200x400
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: DiskSectorErrorsIncreasing
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: DiskSectorErrorsIncreasing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              node: pve2
+              device: sdb
+              attribute_name: Current_Pending_Sector
+            exp_annotations:
+              summary: Disk sdb on pve2 has new bad sectors
+              description: >-
+                Current_Pending_Sector of /dev/sdb on node pve2 has grown by 3 within
+                a day. A single event can be harmless, continued growth means that the
+                disk is wearing out: check the backups and plan a replacement.
+      - eval_time: 27h
+        alertname: DiskSectorErrorsIncreasing
+        exp_alerts: []
+
+  - name: pending sectors that go away, and growth of an attribute that is no error,
+      raise nothing
+    interval: 1m
+    input_series:
+      - series: >-
+          smartctl_device_attribute{attribute_id="197", attribute_name="Current_Pending_Sector",
+          attribute_value_type="raw", device="sdb", instance="pve2", job="smartctl-exporter"}
+        values: 3x10 0x50
+      - series: >-
+          smartctl_device_attribute{attribute_id="9", attribute_name="Power_On_Hours",
+          attribute_value_type="raw", device="sdb", instance="pve2", job="smartctl-exporter"}
+        values: 100+1x60
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: DiskSectorErrorsIncreasing
+        exp_alerts: []
+
+  - name: a hot disk fires after 30 minutes, a short peak does not
+    interval: 1m
+    input_series:
+      - series: >-
+          smartctl_device_temperature{device="sda", instance="pve", job="smartctl-exporter",
+          temperature_type="current"}
+        values: 34x10 60x10 34x50
+      - series: >-
+          smartctl_device_temperature{device="sdb", instance="pve2", job="smartctl-exporter",
+          temperature_type="current"}
+        values: 38x10 58x60
+    alert_rule_test:
+      - eval_time: 39m
+        alertname: DiskTemperatureHigh
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: DiskTemperatureHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              node: pve2
+              device: sdb
+            exp_annotations:
+              summary: Disk sdb on pve2 is 58 °C
+              description: >-
+                /dev/sdb on node pve2 has been over 55 °C for 30 minutes. Check the
+                host's fan and airflow.
+
+  - name: no exporter answers
+    interval: 1m
+    input_series:
+      - series: up{job="smartctl-exporter", instance="pve"}
+        values: '0x60'
+      - series: up{job="smartctl-exporter", instance="pve2"}
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: DiskMetricsMissing
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: DiskMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: No SMART data from any Proxmox host
+              description: >-
+                Prometheus has had no answer from smartctl-exporter on either node for
+                15 minutes, so the disk alerts cannot fire. Check the service smartctl-exporter
+                on the nodes and the ScrapeConfig in platform/proxmox-hosts/.
+
+  - name: the targets do not exist at all
+    interval: 1m
+    input_series:
+      - series: unrelated
+        values: 1x60
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: DiskMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: No SMART data from any Proxmox host
+              description: >-
+                Prometheus has had no answer from smartctl-exporter on either node for
+                15 minutes, so the disk alerts cannot fire. Check the service smartctl-exporter
+                on the nodes and the ScrapeConfig in platform/proxmox-hosts/.
