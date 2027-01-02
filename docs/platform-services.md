@@ -31,7 +31,7 @@ The service chart sets all of these, so a service deployed with it passes by con
 
 ## Metrics and dashboards
 
-The service chart adds a ServiceMonitor for `/metrics`; Prometheus picks it up from any namespace ([ADR 0039](adr/0039-prometheus-discovers-servicemonitors-in-every-namespace.md)). Dashboards are in Grafana at `https://grafana.home.arpa`.
+The service chart adds a ServiceMonitor for `/metrics`; Prometheus picks it up from any namespace ([ADR 0039](adr/0039-prometheus-discovers-servicemonitors-in-every-namespace.md)). Dashboards are in Grafana at `https://grafana.home.arpa`. The folder `Platform` has the platform's own (Proxmox hosts, k3s cluster, Kyverno policy reports); they are JSON files in `platform/dashboards/` and change through a pull request ([ADR 0055](adr/0055-grafana-dashboards-are-plain-json-in-git.md)).
 
 ## Logs
 

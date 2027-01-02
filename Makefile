@@ -32,7 +32,7 @@ need = command -v $(1) >/dev/null || { \
 
 .PHONY: help up down lint lint-terraform lint-yaml lint-ansible lint-manifests \
 	check-baseline check-service-chart test-policies check-alert-rules \
-	check-alertmanager check-chart-policies docs
+	check-alertmanager check-chart-policies check-dashboards docs
 
 help: ## List the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-22s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -57,7 +57,8 @@ down: ## Destroy the k3s VMs (never PBS or the Pi); asks before destroying
 ## ---- Checks (the same as the validate workflow) ----
 
 LINT_TARGETS := lint-terraform lint-yaml lint-ansible lint-manifests check-baseline \
-	check-service-chart test-policies check-alert-rules check-alertmanager check-chart-policies docs
+	check-service-chart test-policies check-alert-rules check-alertmanager check-chart-policies \
+	check-dashboards docs
 
 lint: $(LINT_TARGETS) ## Every check CI runs, in the same order
 
@@ -117,6 +118,13 @@ check-chart-policies: ## Render every chart Argo CD deploys and apply the polici
 	@$(call need,helm,HELM_VERSION)
 	@$(call need,kyverno,KYVERNO_VERSION)
 	scripts/check-chart-policies.py
+
+check-dashboards: ## Check the Grafana dashboards and the ConfigMaps made from them
+	@$(call need,promtool,PROMETHEUS_VERSION)
+	@$(call need,kubectl,KUBECTL_VERSION)
+	@$(call need,kubeconform,KUBECONFORM_VERSION)
+	scripts/check-dashboards.py
+	kubectl kustomize platform/dashboards | scripts/kubeconform.sh
 
 docs: ## Build the documentation site with --strict
 	@command -v mkdocs >/dev/null || { echo "mkdocs is missing: pip install -r docs/requirements.txt" >&2; exit 1; }

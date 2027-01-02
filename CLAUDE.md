@@ -134,6 +134,8 @@ platform/                  GitOps: everything here is deployed by Argo CD from G
   policies/                Kyverno ValidatingPolicy (policies.kyverno.io/v1, CEL); ClusterPolicy is deprecated in 1.19, do not use it
                            PolicyExceptions live here too but must use namespace kyverno (only namespace honoured)
   monitoring/              kube-prometheus-stack, Loki and Alloy values (namespace monitoring)
+  dashboards/              the platform's Grafana dashboards, one JSON file each; kustomization.yaml makes the ConfigMaps that
+                           Grafana's sidecar loads into the folder Platform; Application `dashboards`, namespace monitoring
   pve-exporter/            prometheus-pve-exporter as plain manifests (Deployment, Service, ServiceMonitor that scrapes
                            both Proxmox nodes, NetworkPolicy); Application `pve-exporter`, namespace monitoring
   proxmox-hosts/           ScrapeConfigs for node-exporter and smartctl-exporter on the Proxmox hosts (installed by
@@ -163,6 +165,8 @@ scripts/                   check-chart-policies.py: renders the charts in platfo
                            check rules and test rules with tests/alerts/; fails if an alert has no test
                            check-alertmanager.py: amtool check-config of the Alertmanager config, the route of each kind of alert and the Discord
                            templates rendered for tests/alertmanager/ (compared with the expected files)
+                           check-dashboards.py: the dashboards in platform/dashboards/: listed in the kustomization, unique uid and
+                           title, known data source UIDs, valid PromQL (promtool)
                            trust-k3s-host-keys.sh: after Terraform re-creates the k3s VMs, verifies their host keys
                            through the Proxmox guest agent and updates known_hosts (run by make up)
                            kubeconform.sh: kubeconform with the pinned schema locations; used by make lint-manifests
@@ -235,6 +239,7 @@ scripts/check-service-chart.sh        # service chart: lint, render, kubeconform
 kyverno test tests/policies
 scripts/check-alertmanager.py         # amtool: config, routes, Discord messages; --update rewrites the expected files
 scripts/check-alert-rules.py          # promtool check + unit tests for platform/alerts (needs promtool on PATH)
+scripts/check-dashboards.py           # Grafana dashboards: JSON, data source UIDs, PromQL
 scripts/check-chart-policies.py   # helm template every chart in platform/apps, then kyverno apply (hook Jobs included)
 scripts/kubeconform.sh \
   platform/apps platform/bootstrap platform/policies platform/alerts platform/cert-manager-issuers platform/pve-exporter \
@@ -280,6 +285,7 @@ Full rebuild: `terraform destroy` → `terraform apply` → `ansible-playbook pl
 - CI has no vault password: `ansible-lint` runs with a placeholder password file, which is enough because the syntax check never decrypts `vault.yml`. Never add the real password as a GitHub secret for linting
 - **Alerts:** everything except `Watchdog`, `InfoInhibitor` and `severity: info` goes to Discord. `Watchdog` goes to Healthchecks.io about every 5 minutes, which mails the owner 20 minutes after the last ping (ADR 0054); pause the check there before planned downtime longer than that. Failed Discord notifications hold the ping back. A new route comes with a case in `ROUTES` in `scripts/check-alertmanager.py`. New platform rules go in `platform/alerts/` as PrometheusRules, and **every rule change comes with test cases** in `tests/alerts/` (it fires when it should and stays quiet otherwise); `scripts/check-alert-rules.py` refuses an alert without a test. Also evaluate the expression against the live Prometheus before the PR: the tests use made-up series, the cluster has the real label names. Remember that `increase()` does not see a counter series that has just appeared (see the comment in `platform/alerts/kyverno.yaml`). Run `ansible-lint` through `make lint-ansible`: a plain `ansible-lint` from pipx cannot find `kubernetes.core` (bundled in the separate `ansible` environment), the target installs the pinned collections into `ansible/.ansible/collections` and points it there
 - **Discord messages** come from the templates in `alertmanager.templateFiles` (kube-prometheus-stack values). After changing them, run `scripts/check-alertmanager.py --update` and read the diff of `tests/alertmanager/*.txt`: that is what the channel will show. A label that only describes the scrape (exporter pod, endpoint, instance of an exporter) does not belong in a message; drop it in the rule (`max by (...)`) or leave it out of the template's "where" list
+- **Dashboards** are JSON files in `platform/dashboards/` (ADR 0055) and read-only in Grafana. To change one: edit it in the UI, which refuses to save but lets you export the JSON, replace the file, remove the numeric `id`, keep the `uid` and run `make check-dashboards`. A new file also needs an entry in `kustomization.yaml`. Data sources are referenced by UID (`prometheus`, `loki`, `alertmanager`). Do not show disk serial numbers: screenshots end up in the public repo. Dashboards from the charts stay at the root of Grafana. What violates a policy right now is in `kyverno_policy_report_result`, which kube-state-metrics makes from the PolicyReports; Kyverno's own metrics only count evaluations
 - **TLS for an Ingress:** annotate it with `cert-manager.io/cluster-issuer: homelab-ca` and give `tls` a `secretName`; cert-manager creates and renews the certificate. Only `*.home.arpa` names work: the CA is name-constrained to `home.arpa`
 - When triggering a sync by patching `.operation`, pass the app's `syncOptions` too (e.g. `ServerSideApply=true`); otherwise Argo CD falls back to client-side apply and large CRDs fail
 
