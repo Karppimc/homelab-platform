@@ -129,7 +129,7 @@ homelab-platform/
 │   ├── kyverno/          # Kyverno Helm values
 │   ├── policies/         # Kyverno ValidatingPolicies (CEL)
 │   ├── alerts/           # PrometheusRules: Argo CD, Kyverno, Proxmox, backups, disks, certificates
-│   ├── dashboards/       # Grafana dashboards as JSON: Proxmox hosts, k3s cluster, Kyverno policy reports
+│   ├── dashboards/       # Grafana dashboards as JSON: Proxmox hosts, k3s cluster, workloads, Kyverno policy reports
 │   ├── monitoring/       # kube-prometheus-stack, Loki and Alloy values
 │   ├── namespace-baseline/  # Helm chart: namespace, quota, network policies, Argo CD project
 │   ├── service-chart/    # Helm chart: Deployment, Service and ServiceMonitor for a service
@@ -244,7 +244,7 @@ The UI is published on the LAN only, through Traefik at `https://argocd.home.arp
 kubectl -n argocd port-forward svc/argocd-server 8080:80   # http://localhost:8080
 ```
 
-Grafana is published the same way at `https://grafana.home.arpa`. The platform's own dashboards are in the folder `Platform`: Proxmox hosts, k3s cluster and Kyverno policy reports. They come from [`platform/dashboards/`](platform/dashboards) and are read-only in the UI, so a rebuilt cluster has the same ones.
+Grafana is published the same way at `https://grafana.home.arpa`. The platform's own dashboards are in the folder `Platform`: Proxmox hosts, k3s cluster, workloads and Kyverno policy reports. They come from [`platform/dashboards/`](platform/dashboards) and are read-only in the UI, so a rebuilt cluster has the same ones.
 
 ### TLS
 
@@ -291,6 +291,8 @@ An ApplicationSet turns the file into an Application that deploys the `platform/
 | Argo CD AppProject | Deploys only from the listed repositories, only into this namespace, no cluster-scoped resources, and cannot change the quota or the limit range |
 
 **2. Add an Argo CD Application** in `platform/apps/<name>.yaml` with `project: <name>` and the namespace as destination. `platform/apps/demo.yaml` with `platform/workloads/demo.yaml` shows it for a third-party Helm chart; `platform/apps/reference.yaml` with `platform/workloads/reference.yaml` shows it for a service built from the template.
+
+**Check the room first, and the use afterwards.** The Grafana dashboard `Workloads: usage and quota` (folder `Platform`) shows how many more workloads of each quota size fit in the cluster's memory, and for every workload its owner, requests against the quota, usage against requests, pods and restarts. A new workload shows up there by itself.
 
 ### Deploying a service with the platform chart
 

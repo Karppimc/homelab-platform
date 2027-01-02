@@ -237,6 +237,10 @@ prometheusOperator:
       memory: 256Mi
 
 kube-state-metrics:
+  # kube_namespace_labels gets the owner and quota size that the namespace baseline
+  # puts on a workload's namespace; the workloads dashboard shows them
+  metricLabelsAllowlist:
+    - namespaces=[platform.home.arpa/owner,platform.home.arpa/quota]
   # Kyverno's own metrics count evaluations; what violates a policy right now is only
   # in its PolicyReports. One series per resource and policy:
   # kyverno_policy_report_result{policy, result, resource_namespace, resource_kind, resource_name}
