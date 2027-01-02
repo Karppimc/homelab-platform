@@ -1,0 +1,25 @@
+# node-exporter on the Proxmox hosts, installed by the Ansible role proxmox_host.
+# It lets in the k3s nodes only. The job name is the one of the k3s nodes'
+# node-exporter on purpose: the chart's alerts (filesystem, memory, clock) select
+# it, so they cover the hosts as well.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: proxmox-node-exporter
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: proxmox-node-exporter
+    app.kubernetes.io/part-of: monitoring
+    app.kubernetes.io/managed-by: argocd
+    # Prometheus selects ScrapeConfigs by this label
+    release: kube-prometheus-stack
+spec:
+  staticConfigs:
+    - targets: ["192.168.1.50:9100"]
+      labels:
+        job: node-exporter
+        instance: pve
+    - targets: ["192.168.1.240:9100"]
+      labels:
+        job: node-exporter
+        instance: pve2

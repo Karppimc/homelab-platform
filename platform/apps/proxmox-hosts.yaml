@@ -1,0 +1,31 @@
+# Metrics of the Proxmox hosts themselves: node-exporter and smartctl-exporter run on
+# the hosts (Ansible role proxmox_host), this Application tells Prometheus to scrape
+# them.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: proxmox-hosts
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/karppimc/homelab-platform.git
+    targetRevision: main
+    path: platform/proxmox-hosts
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      # On an empty cluster the ScrapeConfig (monitoring) CRDs arrive with another Application:
+      # skip the dry run and retry until they exist
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m
