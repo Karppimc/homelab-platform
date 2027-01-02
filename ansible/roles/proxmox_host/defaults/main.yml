@@ -18,3 +18,20 @@ proxmox_host_prevent_sleep: true
 # Install the corosync QDevice client. Needed while the cluster has an even
 # number of nodes and a QDevice gives the extra vote
 proxmox_host_qdevice_client: true
+
+# Install node-exporter and smartctl-exporter, scraped by the Prometheus in k3s
+# (platform/proxmox-hosts). They listen on the address in the inventory only
+proxmox_host_exporters: true
+
+# Addresses that may reach the exporters besides the host itself: the k3s nodes,
+# because traffic from a pod leaves the cluster with its node's address
+proxmox_host_exporter_clients: >-
+  {{ groups['k3s_cluster'] | map('extract', hostvars, 'ansible_host') | list }}
+
+# Memory limit of each exporter service (systemd MemoryMax)
+proxmox_host_exporter_memory_max: 64M
+
+# smartctl_exporter release and the SHA256 of its linux-amd64 tarball, from
+# sha256sums.txt of the release. Debian has no package for it
+proxmox_host_smartctl_exporter_version: 0.15.0
+proxmox_host_smartctl_exporter_sha256: 32ff269f2ca5708e2aa8209c715192efcc32f87bd575cae50a76d391a484976e

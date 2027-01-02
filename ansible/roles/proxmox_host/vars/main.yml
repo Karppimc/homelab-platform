@@ -1,0 +1,3 @@
+---
+# Name of the release tarball and of the directory inside it
+proxmox_host_smartctl_exporter_dir: "smartctl_exporter-{{ proxmox_host_smartctl_exporter_version }}.linux-amd64"
