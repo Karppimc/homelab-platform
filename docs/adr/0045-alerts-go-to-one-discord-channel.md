@@ -21,7 +21,7 @@ All alerts except `Watchdog`, `InfoInhibitor` and `severity: info` go to one Dis
 ## Consequences
 
 - Every alert reaches the owner.
-- Nothing checks that the channel still works, and alerting stops entirely when Prometheus or Alertmanager is down: an external dead man's switch is planned ({i(140)}).
+- The channel cannot report its own failure, and alerting stops entirely when Prometheus or Alertmanager is down. Since 2027-01-02 an external dead man's switch covers both ([ADR 0054](0054-healthchecks-io-notices-when-alerting-stops.md)).
 - Proxmox and PBS post their own notifications to the same channel.
 
 ## Sources

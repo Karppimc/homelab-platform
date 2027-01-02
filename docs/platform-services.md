@@ -45,7 +45,7 @@ The labels are `namespace`, `pod`, `container`, `node` and `app`; everything els
 
 ## Alerts
 
-Platform alerts (pods crash-looping, a node not ready, a disk filling up, an Argo CD application degraded, a policy denying a request) go to one Discord channel with a message that says what broke, where and since when ([ADR 0045](adr/0045-alerts-go-to-one-discord-channel.md)). Alerts about a service's own behaviour are planned as part of the service chart ([#37](https://github.com/Karppimc/homelab-platform/issues/37)).
+Platform alerts (pods crash-looping, a node not ready, a disk filling up, an Argo CD application degraded, a policy denying a request) go to one Discord channel with a message that says what broke, where and since when ([ADR 0045](adr/0045-alerts-go-to-one-discord-channel.md)). If alerting itself stops, an external service mails the platform owner ([ADR 0054](adr/0054-healthchecks-io-notices-when-alerting-stops.md)). Alerts about a service's own behaviour are planned as part of the service chart ([#37](https://github.com/Karppimc/homelab-platform/issues/37)).
 
 ## TLS
 
