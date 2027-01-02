@@ -57,7 +57,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(kube_node_status_condition{condition=\"Ready\", status=\"true\"}) / count(kube_node_info)",
+          "expr": "avg(max by (node) (kube_node_status_condition{condition=\"Ready\", status=\"true\"}))",
           "instant": true,
           "range": false
         }
@@ -119,7 +119,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(kube_pod_status_phase{phase=\"Running\"})",
+          "expr": "sum(max by (namespace, pod) (kube_pod_status_phase{phase=\"Running\"}))",
           "instant": true,
           "range": false
         }
@@ -176,7 +176,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "count((kube_pod_status_ready{condition=\"true\"} == 0) and on (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending|Unknown\"} == 1)) or vector(0)",
+          "expr": "count((max by (namespace, pod) (kube_pod_status_ready{condition=\"true\"}) == 0) and on (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending|Unknown\"} == 1)) or vector(0)",
           "instant": true,
           "range": false
         }
@@ -238,7 +238,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "count(argocd_app_info{health_status!=\"Healthy\"} or argocd_app_info{sync_status!=\"Synced\"}) or vector(0)",
+          "expr": "count(count by (name) (argocd_app_info{health_status!=\"Healthy\"} or argocd_app_info{sync_status!=\"Synced\"})) or vector(0)",
           "instant": true,
           "range": false
         }
@@ -437,7 +437,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\", namespace=\"monitoring\"}[$__rate_interval]))) * on (instance) group_left (nodename) node_uname_info{namespace=\"monitoring\"}",
+          "expr": "(1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\", namespace=\"monitoring\"}[$__rate_interval]))) * on (instance) group_left (nodename) max by (instance, nodename) (node_uname_info{namespace=\"monitoring\"})",
           "legendFormat": "{{nodename}}"
         }
       ],
@@ -493,7 +493,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(1 - node_memory_MemAvailable_bytes{namespace=\"monitoring\"} / node_memory_MemTotal_bytes{namespace=\"monitoring\"}) * on (instance) group_left (nodename) node_uname_info{namespace=\"monitoring\"}",
+          "expr": "(1 - node_memory_MemAvailable_bytes{namespace=\"monitoring\"} / node_memory_MemTotal_bytes{namespace=\"monitoring\"}) * on (instance) group_left (nodename) max by (instance, nodename) (node_uname_info{namespace=\"monitoring\"})",
           "legendFormat": "{{nodename}}"
         }
       ],
@@ -549,7 +549,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (node) (kube_pod_container_resource_requests{resource=\"memory\"} * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1)) / sum by (node) (kube_node_status_allocatable{resource=\"memory\"})",
+          "expr": "sum by (node) (max by (node, namespace, pod, container) (kube_pod_container_resource_requests{resource=\"memory\"}) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1)) / max by (node) (kube_node_status_allocatable{resource=\"memory\"})",
           "legendFormat": "{{node}}",
           "instant": true,
           "range": false
@@ -619,7 +619,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (node) (kube_pod_container_resource_requests{resource=\"cpu\"} * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1)) / sum by (node) (kube_node_status_allocatable{resource=\"cpu\"})",
+          "expr": "sum by (node) (max by (node, namespace, pod, container) (kube_pod_container_resource_requests{resource=\"cpu\"}) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1)) / max by (node) (kube_node_status_allocatable{resource=\"cpu\"})",
           "legendFormat": "{{node}}",
           "instant": true,
           "range": false
@@ -688,7 +688,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (node) (kube_pod_container_resource_limits{resource=\"memory\"} * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1)) / sum by (node) (kube_node_status_allocatable{resource=\"memory\"})",
+          "expr": "sum by (node) (max by (node, namespace, pod, container) (kube_pod_container_resource_limits{resource=\"memory\"}) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1)) / max by (node) (kube_node_status_allocatable{resource=\"memory\"})",
           "legendFormat": "{{node}}",
           "instant": true,
           "range": false
@@ -758,7 +758,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(1 - node_filesystem_avail_bytes{mountpoint=\"/\", fstype!=\"\", namespace=\"monitoring\"} / node_filesystem_size_bytes{mountpoint=\"/\", fstype!=\"\", namespace=\"monitoring\"}) * on (instance) group_left (nodename) node_uname_info{namespace=\"monitoring\"}",
+          "expr": "(1 - node_filesystem_avail_bytes{mountpoint=\"/\", fstype!=\"\", namespace=\"monitoring\"} / node_filesystem_size_bytes{mountpoint=\"/\", fstype!=\"\", namespace=\"monitoring\"}) * on (instance) group_left (nodename) max by (instance, nodename) (node_uname_info{namespace=\"monitoring\"})",
           "legendFormat": "{{nodename}}",
           "instant": true,
           "range": false
