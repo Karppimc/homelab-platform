@@ -14,6 +14,8 @@ quota: small
 # Repositories the workload's Argo CD Applications may deploy from (Git or Helm)
 sourceRepos: []
 
+# The dashboard platform/dashboards/platform-workloads.json repeats requestsMemory in
+# "Fits": change both
 quotaSizes:
   small:
     requestsCpu: 500m

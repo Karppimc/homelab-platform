@@ -12,6 +12,8 @@ configMapGenerator:
     files: [platform-kyverno-policy-reports.json]
   - name: dashboard-proxmox-hosts
     files: [platform-proxmox-hosts.json]
+  - name: dashboard-workloads
+    files: [platform-workloads.json]
 generatorOptions:
   # Nothing mounts the ConfigMaps, the sidecar watches them: a hash in the name
   # would only leave an old copy behind until Argo CD prunes it
