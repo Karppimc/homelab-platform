@@ -57,7 +57,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "count(kyverno_policy_report_result{resource_kind!=\"ReplicaSet\", result=~\"fail|error\"}) or vector(0)",
+          "expr": "count(max by (policy, resource_namespace, resource_kind, resource_name, result) (kyverno_policy_report_result{resource_kind!=\"ReplicaSet\", result=~\"fail|error\"})) or vector(0)",
           "instant": true,
           "range": false
         }
@@ -177,7 +177,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "count(kyverno_policy_report_result{resource_kind!=\"ReplicaSet\", result=\"skip\"}) or vector(0)",
+          "expr": "count(max by (policy, resource_namespace, resource_kind, resource_name, result) (kyverno_policy_report_result{resource_kind!=\"ReplicaSet\", result=\"skip\"})) or vector(0)",
           "instant": true,
           "range": false
         }
@@ -552,7 +552,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "count by (policy, result) (kyverno_policy_report_result{resource_kind!=\"ReplicaSet\"})",
+          "expr": "count by (policy, result) (max by (policy, resource_namespace, resource_kind, resource_name, result) (kyverno_policy_report_result{resource_kind!=\"ReplicaSet\"}))",
           "legendFormat": "{{policy}}: {{result}}"
         }
       ],

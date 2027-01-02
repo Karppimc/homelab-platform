@@ -85,7 +85,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "clamp_min(floor((sum(kube_node_status_allocatable{resource=\"memory\"} unless on (node) kube_node_role{role=\"control-plane\"}) - sum((kube_pod_container_resource_requests{resource=\"memory\"} * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"}) unless on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})) - sum(max by (namespace) (kube_resourcequota{resourcequota=\"baseline\", resource=\"requests.memory\", type=\"hard\"}))) / (512 * 1024 * 1024)), 0)",
+          "expr": "clamp_min(floor((sum(max by (node) (kube_node_status_allocatable{resource=\"memory\"}) unless on (node) kube_node_role{role=\"control-plane\"}) - sum((max by (node, namespace, pod, container) (kube_pod_container_resource_requests{resource=\"memory\"}) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"}) unless on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})) - sum(max by (namespace) (kube_resourcequota{resourcequota=\"baseline\", resource=\"requests.memory\", type=\"hard\"}))) / (512 * 1024 * 1024)), 0)",
           "instant": true,
           "range": false
         }
@@ -151,7 +151,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "clamp_min(floor((sum(kube_node_status_allocatable{resource=\"memory\"} unless on (node) kube_node_role{role=\"control-plane\"}) - sum((kube_pod_container_resource_requests{resource=\"memory\"} * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"}) unless on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})) - sum(max by (namespace) (kube_resourcequota{resourcequota=\"baseline\", resource=\"requests.memory\", type=\"hard\"}))) / (1024 * 1024 * 1024)), 0)",
+          "expr": "clamp_min(floor((sum(max by (node) (kube_node_status_allocatable{resource=\"memory\"}) unless on (node) kube_node_role{role=\"control-plane\"}) - sum((max by (node, namespace, pod, container) (kube_pod_container_resource_requests{resource=\"memory\"}) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"}) unless on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})) - sum(max by (namespace) (kube_resourcequota{resourcequota=\"baseline\", resource=\"requests.memory\", type=\"hard\"}))) / (1024 * 1024 * 1024)), 0)",
           "instant": true,
           "range": false
         }
@@ -217,7 +217,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "clamp_min(floor((sum(kube_node_status_allocatable{resource=\"memory\"} unless on (node) kube_node_role{role=\"control-plane\"}) - sum((kube_pod_container_resource_requests{resource=\"memory\"} * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"}) unless on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})) - sum(max by (namespace) (kube_resourcequota{resourcequota=\"baseline\", resource=\"requests.memory\", type=\"hard\"}))) / (2048 * 1024 * 1024)), 0)",
+          "expr": "clamp_min(floor((sum(max by (node) (kube_node_status_allocatable{resource=\"memory\"}) unless on (node) kube_node_role{role=\"control-plane\"}) - sum((max by (node, namespace, pod, container) (kube_pod_container_resource_requests{resource=\"memory\"}) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"}) unless on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})) - sum(max by (namespace) (kube_resourcequota{resourcequota=\"baseline\", resource=\"requests.memory\", type=\"hard\"}))) / (2048 * 1024 * 1024)), 0)",
           "instant": true,
           "range": false
         }
@@ -283,7 +283,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum((kube_pod_container_resource_requests{resource=\"memory\"} * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"})) / sum(kube_node_status_allocatable{resource=\"memory\"} unless on (node) kube_node_role{role=\"control-plane\"})",
+          "expr": "sum((max by (node, namespace, pod, container) (kube_pod_container_resource_requests{resource=\"memory\"}) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"})) / sum(max by (node) (kube_node_status_allocatable{resource=\"memory\"}) unless on (node) kube_node_role{role=\"control-plane\"})",
           "instant": true,
           "range": false
         }
@@ -351,7 +351,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum((container_memory_working_set_bytes{container!=\"\"} unless on (node) kube_node_role{role=\"control-plane\"})) / sum(kube_node_status_allocatable{resource=\"memory\"} unless on (node) kube_node_role{role=\"control-plane\"})",
+          "expr": "sum((container_memory_working_set_bytes{container!=\"\"} unless on (node) kube_node_role{role=\"control-plane\"})) / sum(max by (node) (kube_node_status_allocatable{resource=\"memory\"}) unless on (node) kube_node_role{role=\"control-plane\"})",
           "instant": true,
           "range": false
         }
@@ -419,7 +419,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum((kube_pod_container_resource_requests{resource=\"cpu\"} * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"})) / sum(kube_node_status_allocatable{resource=\"cpu\"} unless on (node) kube_node_role{role=\"control-plane\"})",
+          "expr": "sum((max by (node, namespace, pod, container) (kube_pod_container_resource_requests{resource=\"cpu\"}) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"})) / sum(max by (node) (kube_node_status_allocatable{resource=\"cpu\"}) unless on (node) kube_node_role{role=\"control-plane\"})",
           "instant": true,
           "range": false
         }
@@ -487,7 +487,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (namespace) ((kube_pod_container_resource_requests{resource=\"memory\"} * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"}) and on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})) or label_replace(sum((kube_pod_container_resource_requests{resource=\"memory\"} * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"}) unless on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})), \"namespace\", \"(platform)\", \"\", \"\")",
+          "expr": "sum by (namespace) ((max by (node, namespace, pod, container) (kube_pod_container_resource_requests{resource=\"memory\"}) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"}) and on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})) or label_replace(sum((max by (node, namespace, pod, container) (kube_pod_container_resource_requests{resource=\"memory\"}) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"}) unless on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})), \"namespace\", \"(platform)\", \"\", \"\")",
           "instant": true,
           "range": false,
           "format": "table"
@@ -509,7 +509,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (namespace) ((kube_pod_container_resource_requests{resource=\"cpu\"} * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"}) and on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})) or label_replace(sum((kube_pod_container_resource_requests{resource=\"cpu\"} * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"}) unless on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})), \"namespace\", \"(platform)\", \"\", \"\")",
+          "expr": "sum by (namespace) ((max by (node, namespace, pod, container) (kube_pod_container_resource_requests{resource=\"cpu\"}) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"}) and on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})) or label_replace(sum((max by (node, namespace, pod, container) (kube_pod_container_resource_requests{resource=\"cpu\"}) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"}) unless on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})), \"namespace\", \"(platform)\", \"\", \"\")",
           "instant": true,
           "range": false,
           "format": "table"
@@ -531,7 +531,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum by (namespace) ((kube_pod_container_resource_requests{resource=\"memory\"} * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"}) and on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})) or label_replace(sum((kube_pod_container_resource_requests{resource=\"memory\"} * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"}) unless on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})), \"namespace\", \"(platform)\", \"\", \"\")) / scalar(sum(kube_node_status_allocatable{resource=\"memory\"} unless on (node) kube_node_role{role=\"control-plane\"}))",
+          "expr": "(sum by (namespace) ((max by (node, namespace, pod, container) (kube_pod_container_resource_requests{resource=\"memory\"}) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"}) and on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})) or label_replace(sum((max by (node, namespace, pod, container) (kube_pod_container_resource_requests{resource=\"memory\"}) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{phase=~\"Running|Pending\"} == 1) unless on (node) kube_node_role{role=\"control-plane\"}) unless on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})), \"namespace\", \"(platform)\", \"\", \"\")) / scalar(sum(max by (node) (kube_node_status_allocatable{resource=\"memory\"}) unless on (node) kube_node_role{role=\"control-plane\"}))",
           "instant": true,
           "range": false,
           "format": "table"
@@ -542,7 +542,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum by (namespace) ((container_memory_working_set_bytes{container!=\"\"} unless on (node) kube_node_role{role=\"control-plane\"}) and on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})) or label_replace(sum((container_memory_working_set_bytes{container!=\"\"} unless on (node) kube_node_role{role=\"control-plane\"}) unless on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})), \"namespace\", \"(platform)\", \"\", \"\")) / scalar(sum(kube_node_status_allocatable{resource=\"memory\"} unless on (node) kube_node_role{role=\"control-plane\"}))",
+          "expr": "(sum by (namespace) ((container_memory_working_set_bytes{container!=\"\"} unless on (node) kube_node_role{role=\"control-plane\"}) and on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})) or label_replace(sum((container_memory_working_set_bytes{container!=\"\"} unless on (node) kube_node_role{role=\"control-plane\"}) unless on (namespace) max by (namespace) (kube_resourcequota{resourcequota=\"baseline\"})), \"namespace\", \"(platform)\", \"\", \"\")) / scalar(sum(max by (node) (kube_node_status_allocatable{resource=\"memory\"}) unless on (node) kube_node_role{role=\"control-plane\"}))",
           "instant": true,
           "range": false,
           "format": "table"
@@ -1115,7 +1115,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (namespace) (container_memory_working_set_bytes{container!=\"\", namespace=~\"$workload\"}) / sum by (namespace) (kube_pod_container_resource_requests{resource=\"memory\", namespace=~\"$workload\"})",
+          "expr": "sum by (namespace) (container_memory_working_set_bytes{container!=\"\", namespace=~\"$workload\"}) / sum by (namespace) (max by (namespace, pod, container) (kube_pod_container_resource_requests{resource=\"memory\", namespace=~\"$workload\"}))",
           "legendFormat": "{{namespace}}",
           "instant": true,
           "range": false
@@ -1189,7 +1189,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (namespace) (rate(container_cpu_usage_seconds_total{container!=\"\", namespace=~\"$workload\"}[5m])) / sum by (namespace) (kube_pod_container_resource_requests{resource=\"cpu\", namespace=~\"$workload\"})",
+          "expr": "sum by (namespace) (rate(container_cpu_usage_seconds_total{container!=\"\", namespace=~\"$workload\"}[5m])) / sum by (namespace) (max by (namespace, pod, container) (kube_pod_container_resource_requests{resource=\"cpu\", namespace=~\"$workload\"}))",
           "legendFormat": "{{namespace}}",
           "instant": true,
           "range": false
