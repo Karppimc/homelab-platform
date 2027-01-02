@@ -93,3 +93,7 @@
     state: absent
   when: proxmox_host_prevent_sleep | bool
   notify: Restart logind
+
+- name: Install the metrics exporters
+  ansible.builtin.include_tasks: exporters.yml
+  when: proxmox_host_exporters | bool

@@ -19,7 +19,7 @@ What the platform needs to come back after a loss, where each piece is kept, and
 | SSH keys `id_ed25519` (VMs) and `id_ed25519_proxmox` (Ansible, root on the nodes) | `~/.ssh` on the workstation | Keeper, with their passphrases | Copy back, mode 0600, add to keychain |
 | kubeconfig | `~/.kube/homelab.yaml` | None needed | Copy `/etc/rancher/k3s/k3s.yaml` from `k3s-cp-1` and set `server:` to `https://192.168.1.230:6443` |
 | Proxmox cluster configuration in `/etc/pve` (storage, backup jobs, notifications, users, tokens, ACLs, corosync) | Replicated by pmxcfs on both nodes | The other node; not in PBS | A surviving node keeps it; a node that joins again receives it |
-| Proxmox host configuration outside `/etc/pve` (repositories, NIC fix, QDevice client) | Each node | The Ansible role `proxmox_host` | `ansible-playbook playbooks/proxmox.yml` |
+| Proxmox host configuration outside `/etc/pve` (repositories, NIC fix, QDevice client, metrics exporters) | Each node | The Ansible role `proxmox_host` | `ansible-playbook playbooks/proxmox.yml` |
 | PBS VM 300 and its configuration (datastore, user, token, jobs, notifications) | `pve2`, OS disk on `local-lvm` | **None** | Reinstall PBS, attach the existing data disk, recreate the configuration from CLAUDE.md ("Backups"). Not tested |
 | The backups themselves | Datastore `main` on the USB disk in `pve2` | **None, on site only** | Known gap (CLAUDE.md). Replacing the disk: CLAUDE.md, "Replacing the backup disk"; the backups up to 2026-12-08 stay on the old Toshiba disk |
 | Root passwords (`pve`, `pve2`, PBS), PBS token secret, the Discord webhooks | The systems | Keeper | Re-enter; webhooks can also be recreated in Discord |

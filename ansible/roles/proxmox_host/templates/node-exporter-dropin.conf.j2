@@ -1,0 +1,10 @@
+# Managed by Ansible (role proxmox_host)
+[Unit]
+# It listens on the LAN address, which exists only once the network is up
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+MemoryMax={{ proxmox_host_exporter_memory_max }}
+IPAddressDeny=any
+IPAddressAllow={{ ([ansible_host] + proxmox_host_exporter_clients) | join(' ') }}

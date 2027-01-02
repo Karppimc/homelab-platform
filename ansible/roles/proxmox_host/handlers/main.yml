@@ -14,3 +14,24 @@
   ansible.builtin.systemd_service:
     name: systemd-logind
     state: restarted
+
+# Not in a dry run: before the first install there is no service to restart
+- name: Restart node-exporter
+  ansible.builtin.systemd_service:
+    name: prometheus-node-exporter
+    state: restarted
+    daemon_reload: true
+  when: not ansible_check_mode
+
+- name: Restart smartctl-exporter
+  ansible.builtin.systemd_service:
+    name: smartctl-exporter
+    state: restarted
+    daemon_reload: true
+  when: not ansible_check_mode
+
+# Loads what modules-load.d lists; modules that are loaded already stay as they are
+- name: Load the kernel modules
+  ansible.builtin.systemd_service:
+    name: systemd-modules-load
+    state: restarted

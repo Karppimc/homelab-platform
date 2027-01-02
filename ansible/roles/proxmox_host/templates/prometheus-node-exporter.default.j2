@@ -1,0 +1,8 @@
+# Managed by Ansible (role proxmox_host)
+# Filesystems: the exporter's defaults plus efivarfs (firmware variables, nearly
+# full on pve and harmless), fuse (/etc/pve) and tmpfs.
+# Network: not the interfaces of the VMs, which come and go with them
+ARGS="--web.listen-address={{ ansible_host }}:9100 \
+--collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|efivarfs|fuse.*|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|erofs|sysfs|tmpfs|tracefs)$ \
+--collector.netclass.ignored-devices=^(tap|veth|fwbr|fwln|fwpr).* \
+--collector.netdev.device-exclude=^(tap|veth|fwbr|fwln|fwpr).*"

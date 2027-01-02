@@ -1,0 +1,26 @@
+# smartctl-exporter on the Proxmox hosts: SMART data of every disk, the USB backup
+# disk on pve2 included. Installed by the Ansible role proxmox_host; it reads the
+# disks at most once a minute.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: proxmox-smartctl-exporter
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: proxmox-smartctl-exporter
+    app.kubernetes.io/part-of: monitoring
+    app.kubernetes.io/managed-by: argocd
+    # Prometheus selects ScrapeConfigs by this label
+    release: kube-prometheus-stack
+spec:
+  scrapeInterval: 60s
+  scrapeTimeout: 30s
+  staticConfigs:
+    - targets: ["192.168.1.50:9633"]
+      labels:
+        job: smartctl-exporter
+        instance: pve
+    - targets: ["192.168.1.240:9633"]
+      labels:
+        job: smartctl-exporter
+        instance: pve2

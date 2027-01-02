@@ -1,0 +1,32 @@
+# Managed by Ansible (role proxmox_host)
+[Unit]
+Description=Prometheus exporter for SMART data
+Documentation=https://github.com/prometheus-community/smartctl_exporter
+# It listens on the LAN address, which exists only once the network is up
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+# It scans for disks itself: one that drops off the bus disappears from the
+# metrics. With a fixed list the last healthy values would stay
+ExecStart=/opt/{{ proxmox_host_smartctl_exporter_dir }}/smartctl_exporter --web.listen-address={{ ansible_host }}:9633
+Restart=on-failure
+RestartSec=10
+MemoryMax={{ proxmox_host_exporter_memory_max }}
+IPAddressDeny=any
+IPAddressAllow={{ ([ansible_host] + proxmox_host_exporter_clients) | join(' ') }}
+# smartctl needs root and raw disk commands; everything else is taken away
+CapabilityBoundingSet=CAP_SYS_RAWIO CAP_SYS_ADMIN
+DevicePolicy=closed
+DeviceAllow=block-sd rw
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target
