@@ -1,6 +1,6 @@
 ---
 # Configuration of the Proxmox VE hosts that is not in the cluster's shared
-# /etc/pve: package repositories, NIC workarounds, the QDevice client.
+# /etc/pve: package repositories, NIC workarounds, the QDevice client, metrics exporters.
 # Cluster creation and joining stay manual (CLAUDE.md, "Adding a Proxmox node").
 #   ansible-playbook playbooks/proxmox.yml --check --diff
 #   ansible-playbook playbooks/proxmox.yml

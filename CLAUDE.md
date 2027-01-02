@@ -32,6 +32,7 @@ A portfolio **Internal Developer Platform** built on repurposed hardware, demons
 - Changing a member's IP after it has joined means editing `corosync.conf` and certificates by hand: pick the address before joining. If a join fails with `hostname verification failed`, the target's web certificate lacks its IP: `pvecm updatecerts --force` there
 - **The hosts never sleep.** On 2026-12-15 a sleep keypress (`systemd-logind: Suspend key pressed short`) suspended `pve2` for three days: `k3s-worker-2`, Prometheus and the PBS VM were down, and nothing alerted because Prometheus went down with the node (#140). The role `proxmox_host` masks `sleep`, `suspend`, `hibernate` and `hybrid-sleep` and installs `/etc/systemd/logind.conf.d/proxmox-host.conf` (suspend and hibernate keys and the lid switch ignored; it replaced a hand-made `lid.conf` on the laptop `pve`). `systemctl suspend` is refused and logind reports `CanSuspend=no`; the power key still shuts a host down cleanly
 - After a node comes back from an outage, its API (`pveproxy`, `pvedaemon`) can keep reporting the cluster as not quorate although `pvecm status` says Quorate (seen 2026-12-18 after the suspend: `ProxmoxClusterNotQuorate` kept firing for 20 minutes). `systemctl reload pvedaemon pveproxy` on that node refreshes it without downtime
+- **Host metrics.** The role `proxmox_host` runs `prometheus-node-exporter` (Debian package, port 9100) and `smartctl-exporter` (release binary pinned by version and SHA256 in the role's defaults, unpacked in `/opt`, port 9633) on both nodes. They listen on the LAN address and systemd (`IPAddressAllow`) lets in only the k3s nodes and the host itself: from the workstation a request times out, test with `ssh root@<node> curl http://<node ip>:9100/metrics`. Prometheus scrapes them through the ScrapeConfigs in `platform/proxmox-hosts/`, `instance` is the node's name. The hosts share `job="node-exporter"` with the k3s nodes, so the chart's node alerts cover them; the CPU totals in Grafana count them too. SMART covers all three disks, the USB backup disk included (the bridge passes it through). smartctl-exporter looks for disks every 10 minutes, and one that drops off the bus disappears from its metrics. Disk temperatures also come from the kernel module `drivetemp`, for the SATA disks only
 - Proxmox alerts (`platform/alerts/proxmox.yaml`): `ProxmoxClusterNotQuorate` and `ProxmoxNodeDown` (critical), `ProxmoxQDeviceDown`, `ProxmoxGuestNotRunning` (onboot=1 but stopped for 10 minutes, so an offline migration longer than that fires it), `ProxmoxK3sVMNotBackedUp` (VMs tagged `k3s` outside every backup job), `ProxmoxBackupDatastoreFilling` (storage `pbs-main` over 80 % for an hour) and `ProxmoxExporterDown`
 - Backup alerts (`platform/alerts/backup.yaml`, from pbs-exporter): `ProxmoxBackupMissing` (critical: PBS lists no finished backup of a VM tagged `k3s`, because none was taken or its group cannot be read), `ProxmoxBackupStale` (the newest one is over 26 hours old; expected after the cluster has been off that long, until a backup has run) and `ProxmoxBackupServerDown` (PBS or the exporter has not answered for 15 minutes, so the other two are blind)
 
@@ -43,7 +44,7 @@ A portfolio **Internal Developer Platform** built on repurposed hardware, demons
 4. Join from the new node: `pvecm add 192.168.1.50 --link0 <new ip>`. The cluster's `/etc/pve` arrives with it: storage (`pbs-main`), backup jobs (node "All"), notifications, and the Ansible key in `authorized_keys`
 5. Add the node to `proxmox` in `ansible/inventory/hosts.yml` (and `host_vars/<node>.yml` for NIC workarounds; check its driver with `readlink /sys/class/net/nic0/device/driver`), then `ansible-playbook playbooks/proxmox.yml --check --diff` and the real run. This upgrades nothing: run `apt dist-upgrade` so it matches the other nodes
 6. QDevice: with an **odd** number of nodes, remove it (`pvecm qdevice remove`; Proxmox recommends a QDevice only for even node counts) and set `proxmox_host_qdevice_client: false` in `group_vars/proxmox`; the Pi's `corosync-qnetd` can then be stopped. With an even number again, set it up as described under the Pi rule below
-7. Monitoring: add an endpoint for the node to `platform/pve-exporter/servicemonitor.yaml` and its IP to the egress of `platform/pve-exporter/networkpolicy.yaml`
+7. Monitoring: add an endpoint for the node to `platform/pve-exporter/servicemonitor.yaml` and its IP to the egress of `platform/pve-exporter/networkpolicy.yaml`, and a target for it to both ScrapeConfigs in `platform/proxmox-hosts/`. The role has installed the exporters in step 5. A new **k3s** node needs a run of `playbooks/proxmox.yml`, or the exporters refuse the scrapes that come from it
 8. Terraform: add the name to `proxmox_nodes`; a VM moves there by changing its `node_name` (a live migration)
 9. Update the tables in this file and the README's hardware table
 
@@ -117,7 +118,7 @@ ansible/                   Ansible: k3s installation, Argo CD bootstrap
                            vault-backed ones on every run, e.g. alertmanager-discord)
   playbooks/argocd.yml     (runs on localhost via kubeconfig; Helm install only on a fresh cluster)
   playbooks/proxmox.yml    the Proxmox hosts (group proxmox, as root): package repositories, NIC offload fix,
-                           QDevice client, no sleep; role roles/proxmox_host, per-host settings in inventory/host_vars/
+                           QDevice client, no sleep, metrics exporters; role roles/proxmox_host, per-host settings in inventory/host_vars/
 platform/                  GitOps: everything here is deployed by Argo CD from GitHub main
   bootstrap/root.yaml      root Application, applied by the argocd playbook
   apps/                    one Application per component (argocd.yaml = self-management)
@@ -134,6 +135,8 @@ platform/                  GitOps: everything here is deployed by Argo CD from G
   monitoring/              kube-prometheus-stack, Loki and Alloy values (namespace monitoring)
   pve-exporter/            prometheus-pve-exporter as plain manifests (Deployment, Service, ServiceMonitor that scrapes
                            both Proxmox nodes, NetworkPolicy); Application `pve-exporter`, namespace monitoring
+  proxmox-hosts/           ScrapeConfigs for node-exporter and smartctl-exporter on the Proxmox hosts (installed by
+                           the role proxmox_host); Application `proxmox-hosts`, namespace monitoring
   pbs-exporter/            natrontech/pbs-exporter as plain manifests, plus the PBS certificate it verifies (ConfigMap);
                            Application `pbs-exporter`, namespace monitoring
   namespace-baseline/      local Helm chart, the landing zone of one workload: Namespace, ResourceQuota, LimitRange,
@@ -234,7 +237,7 @@ scripts/check-alert-rules.py          # promtool check + unit tests for platform
 scripts/check-chart-policies.py   # helm template every chart in platform/apps, then kyverno apply (hook Jobs included)
 scripts/kubeconform.sh \
   platform/apps platform/bootstrap platform/policies platform/alerts platform/cert-manager-issuers platform/pve-exporter \
-  platform/pbs-exporter
+  platform/pbs-exporter platform/proxmox-hosts
 ```
 
 Full rebuild: `terraform destroy` → `terraform apply` → `ansible-playbook playbooks/k3s.yml` → `ansible-playbook playbooks/bootstrap-secrets.yml` → `ansible-playbook playbooks/argocd.yml`. After a rebuild the Argo CD admin password is regenerated in `argocd-initial-admin-secret`.
