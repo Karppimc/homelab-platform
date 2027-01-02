@@ -1,0 +1,178 @@
+# Unit tests for platform/alerts/certificates.yaml, run by scripts/check-alert-rules.py
+# (promtool test rules). rules/certificates.yaml is extracted from the PrometheusRule.
+#
+# promtool's clock starts at 0, so an expiry time of 7776000 is 90 days ahead.
+rule_files:
+  - rules/certificates.yaml
+evaluation_interval: 1m
+
+tests:
+  - name: a valid certificate raises nothing
+    interval: 1m
+    input_series:
+      - series: >-
+          certmanager_certificate_ready_status{condition="True", exported_namespace="monitoring",
+          name="grafana-tls", namespace="cert-manager", instance="10.42.1.31:9402",
+          job="cert-manager"}
+        values: 1x120
+      - series: >-
+          certmanager_certificate_ready_status{condition="False", exported_namespace="monitoring",
+          name="grafana-tls", namespace="cert-manager", instance="10.42.1.31:9402",
+          job="cert-manager"}
+        values: '0x120'
+      - series: >-
+          certmanager_certificate_expiration_timestamp_seconds{exported_namespace="monitoring",
+          name="grafana-tls", namespace="cert-manager", instance="10.42.1.31:9402",
+          job="cert-manager"}
+        values: 7776000x120
+      - series: up{job="cert-manager", instance="10.42.1.31:9402"}
+        values: 1x120
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: CertificateNotReady
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: CertificateExpiringSoon
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: CertificateMetricsMissing
+        exp_alerts: []
+
+  - name: a certificate that is not ready fires after 15 minutes, for that certificate
+      only
+    interval: 1m
+    input_series:
+      - series: >-
+          certmanager_certificate_ready_status{condition="True", exported_namespace="monitoring",
+          name="grafana-tls", namespace="cert-manager", instance="10.42.1.31:9402",
+          job="cert-manager"}
+        values: 1x9 0x50
+      - series: >-
+          certmanager_certificate_ready_status{condition="False", exported_namespace="monitoring",
+          name="grafana-tls", namespace="cert-manager", instance="10.42.1.31:9402",
+          job="cert-manager"}
+        values: 0x9 1x50
+      - series: >-
+          certmanager_certificate_ready_status{condition="True", exported_namespace="argocd",
+          name="argocd-server-tls", namespace="cert-manager", instance="10.42.1.31:9402",
+          job="cert-manager"}
+        values: 1x60
+    alert_rule_test:
+      - eval_time: 24m
+        alertname: CertificateNotReady
+        exp_alerts: []
+      - eval_time: 26m
+        alertname: CertificateNotReady
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: monitoring
+              name: grafana-tls
+            exp_annotations:
+              summary: Certificate grafana-tls is not ready
+              description: >-
+                cert-manager has not been able to issue or renew monitoring/grafana-tls
+                for 15 minutes. The reason is in `kubectl -n monitoring describe certificate
+                grafana-tls`.
+
+  - name: a certificate under 14 days fires 15 minutes later, with the time that is
+      left
+    interval: 1m
+    input_series:
+      - series: >-
+          certmanager_certificate_expiration_timestamp_seconds{exported_namespace="monitoring",
+          name="grafana-tls", namespace="cert-manager", instance="10.42.1.31:9402",
+          job="cert-manager"}
+        values: 1211400x120
+      - series: >-
+          certmanager_certificate_expiration_timestamp_seconds{exported_namespace="argocd",
+          name="argocd-server-tls", namespace="cert-manager", instance="10.42.1.31:9402",
+          job="cert-manager"}
+        values: 7776000x120
+    alert_rule_test:
+      - eval_time: 44m
+        alertname: CertificateExpiringSoon
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: CertificateExpiringSoon
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: monitoring
+              name: grafana-tls
+            exp_annotations:
+              summary: Certificate grafana-tls expires soon
+              description: >-
+                monitoring/grafana-tls has 13d 23h 30m 0s left and should have been
+                renewed already. Check `kubectl -n monitoring describe certificate grafana-tls`
+                and the log of cert-manager.
+
+  - name: a certificate that was never issued is not ready, not expiring
+    interval: 1m
+    input_series:
+      - series: >-
+          certmanager_certificate_expiration_timestamp_seconds{exported_namespace="monitoring",
+          name="grafana-tls", namespace="cert-manager", instance="10.42.1.31:9402",
+          job="cert-manager"}
+        values: '0x60'
+      - series: >-
+          certmanager_certificate_ready_status{condition="True", exported_namespace="monitoring",
+          name="grafana-tls", namespace="cert-manager", instance="10.42.1.31:9402",
+          job="cert-manager"}
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: CertificateExpiringSoon
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: CertificateNotReady
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: monitoring
+              name: grafana-tls
+            exp_annotations:
+              summary: Certificate grafana-tls is not ready
+              description: >-
+                cert-manager has not been able to issue or renew monitoring/grafana-tls
+                for 15 minutes. The reason is in `kubectl -n monitoring describe certificate
+                grafana-tls`.
+
+  - name: cert-manager does not answer
+    interval: 1m
+    input_series:
+      - series: up{job="cert-manager", instance="10.42.1.31:9402"}
+        values: 1x9 0x50
+    alert_rule_test:
+      - eval_time: 24m
+        alertname: CertificateMetricsMissing
+        exp_alerts: []
+      - eval_time: 26m
+        alertname: CertificateMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: No metrics from cert-manager
+              description: >-
+                Prometheus has had no answer from cert-manager for 15 minutes: certificates
+                may not be renewed, and the certificate alerts cannot fire. Check the
+                pods in namespace cert-manager.
+
+  - name: cert-manager is not scraped at all
+    interval: 1m
+    input_series:
+      - series: unrelated
+        values: 1x60
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: CertificateMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: No metrics from cert-manager
+              description: >-
+                Prometheus has had no answer from cert-manager for 15 minutes: certificates
+                may not be renewed, and the certificate alerts cannot fire. Check the
+                pods in namespace cert-manager.
